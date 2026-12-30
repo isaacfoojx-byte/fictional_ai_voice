@@ -1,10 +1,12 @@
-# Runs Judy on Render without sleeping. Ohio/Virginia are close to Twilio's and Ollama's US servers.
+# Runs Judy on Render, in Virginia to be close to Twilio's and Ollama's US servers.
 services:
   - type: web
     runtime: node
     name: judy-voice
     region: virginia
-    plan: 0.5c-512mb
+    # Free sleeps after 15 minutes without activity and takes about a minute to wake.
+    # Before submitting, change this to 0.5c-512mb (about $7 a month), which doesn't sleep.
+    plan: free
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /health

@@ -25,10 +25,14 @@ If the rating fails, a wider phrase list is used. No check catches everything.
 ## Run it in the cloud
 
 1. Create an Ollama Cloud key at https://ollama.com/settings/keys.
-2. In [Render](https://render.com), choose **New > Blueprint** and pick this repository. `render.yaml` sets up a paid instance that doesn't sleep.
+2. In [Render](https://render.com), choose **New > Blueprint** and pick this repository. `render.yaml` sets up a free server.
 3. Enter `OLLAMA_API_KEY` and `TWILIO_AUTH_TOKEN` when asked.
 4. In the Twilio Console, set your phone number's voice webhook to `https://<your-render-hostname>/twiml` (HTTP POST).
-5. Call the number.
+5. Open `https://<your-render-hostname>/health`. When it shows `{"ok":true}`, call the number.
+
+The free server sleeps after 15 minutes without activity, and a call made while it's asleep will probably fail. Repeat step 5 before each test call.
+
+**Before judges call:** change `plan` in `render.yaml` to `0.5c-512mb` (about $7 a month), which doesn't sleep. Make the change in the file, because the Blueprint can undo a change made only in Render's dashboard.
 
 `MAX_CALLS`, `MAX_CALL_MINUTES` and `DAILY_CALL_MINUTES` protect your Twilio credit. The daily count starts again if the server restarts. Someone who may be in danger gets twice the usual call length.
 
