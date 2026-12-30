@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk with Judy</title>
+<style>
+  body { font: 1.1rem system-ui; max-width: 32rem; margin: 12vh auto; padding: 1rem; }
+  button { font: inherit; padding: .6rem 1rem; }
+</style>
+<h1>Talk with Judy</h1>
+<p>One-to-one emotional support from an AI companion. Twilio processes the audio. The app holds the conversation in memory during your call.</p>
+<label>Voice for this call <select id="voice"><option value="talia">Talia</option><option value="maisie">Maisie</option></select></label>
+<button id="start">Call Judy</button>
+<button id="end" disabled>Hang up</button>
+<p id="status" role="status">Ready</p>
+<script src="/sdk.js"></script>
+<script>
+  const start = document.querySelector("#start");
+  const voice = document.querySelector("#voice");
+  const end = document.querySelector("#end");
+  const status = document.querySelector("#status");
+  start.onclick = async () => {
+    let device;
+    let finished = false;
+    function finish(message) {
+      if (finished) return;
+      finished = true;
+      device?.destroy();
+      status.textContent = message;
+      start.disabled = false;
+      voice.disabled = false;
+      end.disabled = true;
+    }
+    start.disabled = true;
+    voice.disabled = true;
+    status.textContent = "Connecting… Allow microphone access if prompted.";
+    try {
+      const response = await fetch("/token", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not get a call token.");
+      device = new Twilio.Device(data.token);
+      device.on("error", error => finish(error.message));
+      const call = await device.connect({
+        params: { JudyVoice: voice.value },
+        rtcConstraints: { audio: { echoCancellation: true, noiseSuppression: true } }
+      });
+      if (finished) return;
+      end.disabled = false;
+      end.onclick = () => call.disconnect();
+      call.on("accept", () => {
+        status.textContent = "Microphone on. Start talking after Judy’s greeting.";
+      });
+      call.on("error", error => finish(error.message));
+      for (const event of ["disconnect", "cancel", "reject"]) {
+        call.on(event, () => finish("Call ended"));
+      }
+    } catch (error) {
+      finish(error.message);
+    }
+  };
+</script>
+</html>
