@@ -61,17 +61,26 @@ async function aiResponse(conversation) {
 const fastify = Fastify();
 fastify.register(fastifyWs);
 fastify.register(fastifyFormBody);
-fastify.all("/twiml", async (request, reply) => {
-  const selected = request.body?.JudyVoice ?? request.query?.JudyVoice;
-  const judyVoice = (voiceIds.get(selected) || voiceIds.get("supportive-neighbor")) + "-v4-0.35_0.8";
-  reply.type("text/xml").send(
+function sendCallInstructions(reply, selected) {
+  const preferred = !voiceIds.has(selected) || selected === "supportive-neighbor";
+  const judyVoice = preferred ? voiceIds.get("supportive-neighbor") : voiceIds.get(selected) + "-v4-0.35_0.8";
+  return reply.type("text/xml").send(
     `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
-      <Connect>
+      <Connect${preferred ? ' action="/voice-result" method="POST"' : ""}>
         <ConversationRelay url="${WS_URL}" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${WELCOME_GREETING.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;")}" />
       </Connect>
     </Response>`
   );
+}
+fastify.all("/twiml", async (request, reply) => {
+  return sendCallInstructions(reply, request.body?.JudyVoice ?? request.query?.JudyVoice);
+});
+fastify.post("/voice-result", async (request, reply) => {
+  if (request.body?.SessionStatus === "failed" && ["64112", "64101"].includes(String(request.body.ErrorCode))) {
+    return sendCallInstructions(reply, "talia");
+  }
+  return reply.type("text/xml").send("<Response><Hangup/></Response>");
 });
 
 fastify.register(async function (fastify) {
