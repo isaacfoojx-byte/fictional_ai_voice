@@ -1,17 +1,48 @@
-# Voice assistant with Twilio and Ollama
+# Judy
 
-Twilio Conversation Relay handles the call audio. The Node server sends conversation text to Ollama on this computer and returns the local model's reply.
+Judy is a fictional neighbour you can phone when you want someone to talk to. She has her own life story, but she mostly listens. She's voiced by AI and says so.
 
-## Windows setup
+**Judy isn't a counsellor or a crisis service.** If you or someone else is in danger, call your local emergency number.
 
-1. Install Node.js, ngrok, and [Ollama for Windows](https://ollama.com/download/windows). Launch Ollama and open PowerShell.
-2. Download the default model with `ollama pull qwen2.5:1.5b`. Test it with `ollama run qwen2.5:1.5b "Say hello in one sentence."`
-3. From the project folder, run `npm.cmd ci`. For a new setup, copy `.env.example` to `.env`. Keep existing settings when upgrading.
-4. Run `ngrok http 8080`. Put the forwarding hostname in `NGROK_URL` and configure the Twilio voice webhook to use the HTTPS forwarding URL ending in `/twiml`.
-5. Run `node server.js` in a separate project terminal. Keep Ollama, ngrok and the server running while testing.
+Twilio Conversation Relay handles the call audio. A small Node server sends the conversation to Ollama and streams the reply back as speech.
 
-To use a different local model, download it and set `OLLAMA_MODEL` in `.env`, then restart the Node server. Customize the greeting and system prompt in `server.js`.
+| File | What it does |
+|---|---|
+| `character.js` | Judy's story, manner and greeting |
+| `safety.js` | Crisis phrases, the safety rating, and the fixed wording for urgent moments |
+| `call.js` | One call: safety check, reply, interruptions |
+| `ollama.js` | Ollama Cloud, or Ollama on your computer |
+| `limits.js`, `server.js` | Call limits and the Twilio connection |
 
-## Browser test
+## How the safety check works
 
-Set your TwiML application's Voice Request URL to the same webhook. Save TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_TWIML_APP_SID in the local .env file. Run `node browser-call.js` in another project terminal, then open http://127.0.0.1:8081 and select **Call Judy**. Allow microphone access and speak after the greeting. Twilio voice usage charges apply.
+1. Clear phrases such as "I want to die" get a fixed reply at once.
+2. The model rates every other message as fine, worrying or urgent before Judy speaks, to catch indirect wording.
+3. A worrying message makes Judy ask directly. After any concern, she stays out of character for the rest of the call.
+
+If the rating fails, a wider phrase list is used. No check catches everything.
+
+## Run it in the cloud
+
+1. Create an Ollama Cloud key at https://ollama.com/settings/keys.
+2. In [Render](https://render.com), choose **New > Blueprint** and pick this repository. `render.yaml` sets up a paid instance that doesn't sleep.
+3. Enter `OLLAMA_API_KEY` and `TWILIO_AUTH_TOKEN` when asked.
+4. In the Twilio Console, set your phone number's voice webhook to `https://<your-render-hostname>/twiml` (HTTP POST).
+5. Call the number.
+
+`MAX_CALLS`, `MAX_CALL_MINUTES` and `DAILY_CALL_MINUTES` protect your Twilio credit. The daily count starts again if the server restarts. Someone who may be in danger gets twice the usual call length.
+
+## Run it on your computer
+
+1. Install Node.js 22 and ngrok, then run `npm ci` (`npm.cmd ci` in PowerShell).
+2. Copy `.env.example` to `.env`. Fill in `OLLAMA_API_KEY`, or leave it empty and run `ollama pull qwen2.5:1.5b`.
+3. Run `ngrok http 8080`, and put its hostname in `PUBLIC_HOST`.
+4. Run `node server.js`, and point the Twilio voice webhook to `https://<ngrok-hostname>/twiml`.
+
+For a browser call, also fill in the four Twilio settings at the end of `.env`, run `node browser-call.js`, and open http://127.0.0.1:8081. Twilio charges for these calls.
+
+## Test
+
+`npm test` runs the safety phrases and simulated calls. It needs no accounts and costs nothing.
+
+`npm run check-ratings` asks your real Ollama model to rate twelve sample messages. Run it before going live and whenever you change the model.
