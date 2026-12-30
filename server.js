@@ -9,8 +9,12 @@ import { BUSY_MESSAGE, TIME_UP_REPLY, WELCOME_GREETING } from "./character.js";
 import { createLimits } from "./limits.js";
 import { createOllama } from "./ollama.js";
 
+// Pick ElevenLabs voices from Twilio's own voice finder:
+// https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
+const DEFAULT_VOICE = "lauren-b";
+const BACKUP_VOICE = "talia";
 const voiceIds = new Map([
-  ["supportive-neighbor", "Smnl4GsTICDLOxzCwgSq"],
+  ["lauren-b", "DODLEQrClDo8wCz460ld"],
   ["talia", "OZ0L6eISlOejga3XjDFt"],
   ["maisie", "QtY3JBOUKEB5xzrRfOKc"],
 ]);
@@ -53,12 +57,12 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
   };
 
   function sendCallInstructions(reply, selected) {
-    const preferred = !voiceIds.has(selected) || selected === "supportive-neighbor";
-    const judyVoice = preferred ? voiceIds.get("supportive-neighbor") : voiceIds.get(selected) + "-v4-0.35_0.8";
+    const voice = voiceIds.has(selected) ? selected : DEFAULT_VOICE;
+    const judyVoice = voiceIds.get(voice) + "-v4-0.35_0.8";
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
-      <Connect${preferred ? ' action="/voice-result" method="POST"' : ""}>
+      <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
         <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(WELCOME_GREETING)}" />
       </Connect>
     </Response>`
@@ -77,7 +81,7 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
 
   fastify.post("/voice-result", { preHandler: onlyTwilio("https") }, async (request, reply) => {
     if (request.body?.SessionStatus === "failed" && ["64112", "64101"].includes(String(request.body.ErrorCode))) {
-      return sendCallInstructions(reply, "talia");
+      return sendCallInstructions(reply, BACKUP_VOICE);
     }
     return reply.type("text/xml").send("<Response><Hangup/></Response>");
   });
