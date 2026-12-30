@@ -13,7 +13,7 @@ export class Call {
     this.ai = ai;
     this.send = send;
     this.log = log;
-    this.ratingTimeoutMs = ratingTimeoutMs ?? (ai.usesCloud ? 4000 : 20000);
+    this.ratingTimeoutMs = ratingTimeoutMs ?? (ai.local ? 20000 : 4000);
     this.replyTimeoutMs = replyTimeoutMs;
     this.history = [];
     this.concerned = false;   // stays true for the rest of the call
@@ -47,7 +47,7 @@ export class Call {
     let danger = checkPhrases(words);
     if (danger.level !== "urgent" && answering && confirmsDanger(words)) danger = { level: "urgent", kind: "self" };
     if (danger.level === "urgent") return this.sayUrgent(danger.kind);
-    if (asksAboutPrivacy(words) && danger.level === "none") return this.say(privacyReply(this.ai.usesCloud));
+    if (asksAboutPrivacy(words) && danger.level === "none") return this.say(privacyReply(this.ai));
 
     // Rate the message and write the reply at the same time, but say nothing until the rating is in.
     const signal = AbortSignal.any([turn.signal, AbortSignal.timeout(this.replyTimeoutMs)]);
@@ -122,7 +122,7 @@ export class Call {
         held = next.value;
       }
       if (turn.signal.aborted) return;
-      if (!held.trim() && !message.content) throw new Error("Ollama returned an empty reply");
+      if (!held.trim() && !message.content) throw new Error("The AI returned an empty reply");
       add(held, true);
     } catch (error) {
       if (turn.signal.aborted) return;
