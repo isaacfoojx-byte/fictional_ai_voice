@@ -1,12 +1,14 @@
 {
   "name": "code",
   "version": "1.0.0",
-  "main": "passkeys.js",
+  "main": "server.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "test": "node --test",
+    "check-ratings": "node scripts/check-ratings.js"
   },
   "type": "module",
   "keywords": [],
@@ -20,5 +22,11 @@
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1",
     "twilio": "^6.4.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "ws": "^8.23.4"
   }
 }

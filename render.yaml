@@ -1,0 +1,27 @@
+# Runs Judy on Render without sleeping. Ohio/Virginia are close to Twilio's and Ollama's US servers.
+services:
+  - type: web
+    runtime: node
+    name: judy-voice
+    region: virginia
+    plan: 0.5c-512mb
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: OLLAMA_API_KEY
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: OLLAMA_MODEL
+        value: gemma4:31b
+      - key: MAX_CALLS
+        value: "3"
+      - key: MAX_CALL_MINUTES
+        value: "10"
+      - key: DAILY_CALL_MINUTES
+        value: "60"
