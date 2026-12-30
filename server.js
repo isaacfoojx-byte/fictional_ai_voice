@@ -7,8 +7,11 @@ dotenv.config();
 const PORT = process.env.PORT || 8080;
 const DOMAIN = process.env.NGROK_URL;
 const WS_URL = `wss://${DOMAIN}/ws`;
-const taliaId = "OZ0L6eISlOejga3XjDFt";
-const maisieId = "QtY3JBOUKEB5xzrRfOKc";
+const voiceIds = new Map([
+  ["supportive-neighbor", "Smnl4GsTICDLOxzCwgSq"],
+  ["talia", "OZ0L6eISlOejga3XjDFt"],
+  ["maisie", "QtY3JBOUKEB5xzrRfOKc"],
+]);
 const WELCOME_GREETING =
   "Hi, I'm Judy. I'm an AI, and Twilio handles our call audio. Take your time. What's on your mind?";
 const SYSTEM_PROMPT = `You are Judy, an AI companion for one-to-one emotional support. Speak warmly in one or two short sentences. You have already greeted the caller.
@@ -60,7 +63,7 @@ fastify.register(fastifyWs);
 fastify.register(fastifyFormBody);
 fastify.all("/twiml", async (request, reply) => {
   const selected = request.body?.JudyVoice ?? request.query?.JudyVoice;
-  const judyVoice = (selected === "maisie" ? maisieId : taliaId) + "-v4-0.35_0.8";
+  const judyVoice = (voiceIds.get(selected) || voiceIds.get("supportive-neighbor")) + "-v4-0.35_0.8";
   reply.type("text/xml").send(
     `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
