@@ -66,12 +66,12 @@ test("serves the sound check, and every voice on the page", async t => {
   assert.match((await app.inject("/sound-check.js")).body, /class SoundCheck/);
   const page = readFileSync(new URL("../browser-call.html", import.meta.url), "utf8");
   const offered = [...page.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(offered.length, 5);
+  assert.equal(offered.length, 7);
   for (const voice of offered) {
     assert.match((await app.inject("/twiml?JudyVoice=" + voice)).body, /<ConversationRelay /);
   }
   assert.match((await app.inject("/twiml?JudyVoice=aoede")).body, /ttsProvider="Google" voice="en-US-Chirp3-HD-Aoede"/);
-  assert.match((await app.inject("/twiml?JudyVoice=joanna")).body, /ttsProvider="Amazon" voice="Joanna-Generative"/);
+  assert.match((await app.inject("/twiml?JudyVoice=lauren-b-v3")).body, /ttsProvider="ElevenLabs" voice="DODLEQrClDo8wCz460ld-v3_conversational"/);
   const unknown = (await app.inject("/twiml?JudyVoice=nobody")).body;
   assert.ok(unknown.includes("doesn't have that voice yet") && !unknown.includes("ConversationRelay"));
 });
