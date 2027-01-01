@@ -2,12 +2,19 @@
 // It measures the sound but never records it.
 const SPEECH = [300, 3400]; // what an old phone line carries
 const FULL = [4500, 7500];  // heard only when the sound is fuller than that
+const TOP = [9000, 12000];  // missing when a voice was made or carried at 16 kHz
 const QUIETEST_SPEECH_DB = -100;
 const SPEECH_FRAMES_NEEDED = 40;
 const WIDEST_GAP_DB = 45;
 
 function average(values) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+// Whether the fullest moments hold any sound in the higher band.
+function reaches(gaps) {
+  const sorted = [...gaps].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.1)] < WIDEST_GAP_DB;
 }
 
 export class SoundCheck {
@@ -26,6 +33,7 @@ export class SoundCheck {
     this.source.connect(this.analyser);
     this.bins = new Float32Array(this.analyser.frequencyBinCount);
     this.gaps = [];
+    this.topGaps = [];
     this.samples = [];
     this.timer = setInterval(() => this.measure(), 50);
   }
@@ -40,6 +48,7 @@ export class SoundCheck {
     const all = Math.max(this.band(SPEECH), this.band(FULL));
     if (all < QUIETEST_SPEECH_DB) return; // nobody is talking
     this.gaps.push(this.band(SPEECH) - this.band(FULL));
+    this.topGaps.push(this.band(SPEECH) - this.band(TOP));
   }
 
   // Twilio's own once-a-second report on the connection.
@@ -51,8 +60,7 @@ export class SoundCheck {
   // carry the high part, so look at the fullest moments rather than the average.
   range() {
     if (this.gaps.length < SPEECH_FRAMES_NEEDED) return null;
-    const sorted = [...this.gaps].sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length * 0.1)] < WIDEST_GAP_DB ? "full" : "phone";
+    return reaches(this.gaps) ? "full" : "phone";
   }
 
   report() {
@@ -71,6 +79,7 @@ export class SoundCheck {
     const lines = [
       `Format: ${format ? { opus: "Opus (fuller)", pcmu: "PCMU (basic phone)" }[format] ?? format : "not known yet"}`,
       `Range: ${{ full: "full", phone: "phone quality only" }[range] ?? "not measured yet"}`,
+      `Finest detail: ${range === null ? "not measured yet" : reaches(this.topGaps) ? "present" : "missing"}`,
       `Connection: ${mos === null ? "not measured yet" : `${poorConnection ? "poor" : "good"} (${mos.toFixed(1)} out of 4.5)`}`,
       `Your sound output: ${this.outputRate / 1000} kHz`,
     ];

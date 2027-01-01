@@ -4,6 +4,7 @@
 export const STYLES = {
   gentle: "softly, slightly higher-pitched",
   higher: "soft, bright, high-pitched voice",
+  natural: "softly", // for voices that are already high
 };
 const MOODS = {
   excited: "excited, high-pitched, squeaky",

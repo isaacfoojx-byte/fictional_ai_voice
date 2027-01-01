@@ -94,7 +94,7 @@ test("the character can be edited, but the rules always come after it", () => {
 test("the higher voice keeps its style from the greeting through the call", { timeout: 5000 }, async t => {
   const call = await startCall(t, {}, { style: "higher" });
   assert.equal((await call.say("I had a bad day")).text, "[soft, bright, high-pitched voice] That sounds really hard.");
-  const twiml = (await call.app.inject("/twiml?JudyVoice=lauren-b-higher")).body;
+  const twiml = (await call.app.inject("/twiml?JudyVoice=lauren-b")).body;
   assert.match(twiml, /welcomeGreeting="\[soft, bright, high-pitched voice\] Um/);
   assert.match(twiml, /<Parameter name="style" value="higher" \/>\s*<\/ConversationRelay>/);
 });
