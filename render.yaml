@@ -28,6 +28,17 @@ services:
         sync: false
       - key: OLLAMA_MODEL
         value: gemma4:31b
+      # For the web call page at the server's address. See README.md.
+      - key: CALL_PASSWORD
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_API_KEY_SID
+        sync: false
+      - key: TWILIO_API_KEY_SECRET
+        sync: false
+      - key: TWILIO_TWIML_APP_SID
+        sync: false
       - key: MAX_CALLS
         value: "3"
       - key: MAX_CALL_MINUTES

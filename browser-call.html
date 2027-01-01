@@ -2,42 +2,116 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Talk with Judy</title>
+<title>Call Judy</title>
 <style>
-  body { font: 1.1rem system-ui; max-width: 32rem; margin: 12vh auto; padding: 1rem; }
-  button { font: inherit; padding: .6rem 1rem; }
+  :root { --paper: #fbf5ea; --ink: #33261d; --soft: #6b5a4c; --line: #d9c9b2; --field: #fffdf8; --call: #2f6b4f; --end: #a63d2f; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #211a15; --ink: #f5eadb; --soft: #c4b3a0; --line: #54453a; --field: #2c231d; --call: #3d8563; --end: #bd5040; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; background: var(--paper); color: var(--ink); font: 1.0625rem/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 26rem; }
+  h1 { margin: 0 0 .25rem; font: 600 2.75rem/1.1 Georgia, serif; }
+  .intro { margin: 0 0 1.75rem; font-size: 1.125rem; color: var(--soft); }
+  label { display: block; margin-bottom: 1rem; font-weight: 600; }
+  input, select { display: block; width: 100%; margin-top: .35rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--field); color: inherit; font: inherit; font-weight: 400; }
+  button { width: 100%; padding: .9rem; border: 0; border-radius: .5rem; background: var(--call); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  #end { background: var(--end); }
+  :focus-visible { outline: 3px solid var(--call); outline-offset: 2px; }
+  #status { min-height: 3em; margin: 1rem 0; }
+  details { margin: 0 0 1rem; font-size: .9375rem; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: .5rem 0; }
+  details ul { margin: 0; padding-left: 1.2rem; color: var(--soft); }
+  .notes { border-top: 1px solid var(--line); padding-top: 1rem; font-size: .9375rem; color: var(--soft); }
+  .notes p { margin: 0 0 .6rem; }
 </style>
-<h1>Talk with Judy</h1>
-<p>Judy is a fictional neighbour voiced by AI, and a good listener. She isn't a counsellor or a crisis service. If you're in danger, call your local emergency number. Twilio processes the audio and an online AI service writes the replies. While Judy is being tested, that service is Google Gemini's free version, and Google may keep and review what you say. Please don't share real personal details.</p>
-<label>Voice for this call <select id="voice"><option value="lauren-b">Lauren B</option><option value="talia">Talia</option><option value="maisie">Maisie</option></select></label>
-<button id="start">Call Judy</button>
-<button id="end" disabled>Hang up</button>
-<p id="status" role="status">Ready</p>
+<main>
+  <h1>Call Judy</h1>
+  <p class="intro">She's a fictional neighbour voiced by AI, and a good listener.</p>
+  <form id="form">
+    <label id="password-row" {{PASSWORD_ATTRIBUTES}}>Password <input id="password" type="password" autocomplete="current-password"></label>
+    <label>Voice <select id="voice"><option value="lauren-b">Lauren B</option><option value="lauren-b-smooth">Lauren B (smoother)</option><option value="talia">Talia</option><option value="maisie">Maisie</option></select></label>
+    <button id="start">Call Judy</button>
+    <button id="end" type="button" hidden>Hang up</button>
+  </form>
+  <p id="status" role="status">You'll need a microphone. Headphones sound best.</p>
+  <details id="sound" hidden>
+    <summary>Sound check</summary>
+    <p id="sound-advice"></p>
+    <ul id="sound-lines"></ul>
+  </details>
+  <div class="notes">
+    <p>For adults aged 18 and over. Judy isn't a counsellor or a crisis service. If you're in danger, call your local emergency number.</p>
+    <p>{{PRIVACY_NOTICE}}</p>
+  </div>
+</main>
 <script src="/sdk.js"></script>
-<script>
-  const start = document.querySelector("#start");
+<script type="module">
+  import { SoundCheck } from "/sound-check.js";
+  const form = document.querySelector("#form");
+  const passwordRow = document.querySelector("#password-row");
+  const password = document.querySelector("#password");
   const voice = document.querySelector("#voice");
+  const start = document.querySelector("#start");
   const end = document.querySelector("#end");
   const status = document.querySelector("#status");
-  start.onclick = async () => {
+
+  const sound = document.querySelector("#sound");
+  function showSound(check) {
+    const { advice, lines } = check.report();
+    document.querySelector("#sound-advice").textContent = advice;
+    document.querySelector("#sound-lines").replaceChildren(...lines.map(line => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }));
+    sound.hidden = false;
+  }
+
+  function setBusy(busy) {
+    start.disabled = voice.disabled = password.disabled = busy;
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (start.disabled) return;
+    if (!passwordRow.hidden && !password.value) {
+      status.textContent = "Please enter the password first.";
+      password.focus();
+      return;
+    }
     let device;
     let finished = false;
+    let check;
     function finish(message) {
       if (finished) return;
       finished = true;
+      if (check) {
+        showSound(check);
+        check.stop();
+      }
       device?.destroy();
       status.textContent = message;
-      start.disabled = false;
-      voice.disabled = false;
-      end.disabled = true;
+      setBusy(false);
+      start.hidden = false;
+      end.hidden = true;
     }
-    start.disabled = true;
-    voice.disabled = true;
-    status.textContent = "Connecting… Allow microphone access if prompted.";
+    setBusy(true);
+    status.textContent = "Connecting… Allow microphone access if your browser asks.";
     try {
-      const response = await fetch("/token", { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not get a call token.");
+      const response = await fetch("/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: password.value }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        finish(data.error || "Judy's line isn't answering. Please try again in a minute.");
+        if (response.status === 401) password.select();
+        return;
+      }
       // Twilio prefers pcmu, which sounds like an old phone line. Opus carries much fuller sound.
       device = new Twilio.Device(data.token, { codecPreferences: ["opus", "pcmu"] });
       device.on("error", error => finish(error.message));
@@ -46,14 +120,27 @@
         rtcConstraints: { audio: { echoCancellation: true, noiseSuppression: true } }
       });
       if (finished) return;
-      end.disabled = false;
+      start.hidden = true;
+      end.hidden = false;
       end.onclick = () => call.disconnect();
+      call.on("sample", sample => {
+        // The sound check is a bonus: if it can't run, the call carries on.
+        try {
+          const stream = call.getRemoteStream();
+          if (!check && stream) check = new SoundCheck(stream);
+          if (!check) return;
+          check.addSample(sample);
+          showSound(check);
+        } catch (error) {
+          console.warn("Sound check failed:", error);
+        }
+      });
       call.on("accept", () => {
-        status.textContent = "Microphone on. Start talking after Judy’s greeting.";
+        status.textContent = "You're connected. Start talking after Judy's greeting.";
       });
       call.on("error", error => finish(error.message));
       for (const event of ["disconnect", "cancel", "reject"]) {
-        call.on(event, () => finish("Call ended"));
+        call.on(event, () => finish("Call ended."));
       }
     } catch (error) {
       finish(error.message);

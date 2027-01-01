@@ -8,15 +8,19 @@ import { createAi } from "./ai.js";
 import { Call } from "./call.js";
 import { BUSY_MESSAGE, TIME_UP_REPLY, welcomeGreeting } from "./character.js";
 import { createLimits } from "./limits.js";
+import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 
 // Pick ElevenLabs voices from Twilio's own voice finder:
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
 const DEFAULT_VOICE = "lauren-b";
 const BACKUP_VOICE = "talia";
-const voiceIds = new Map([
-  ["lauren-b", "DODLEQrClDo8wCz460ld"],
-  ["talia", "OZ0L6eISlOejga3XjDFt"],
-  ["maisie", "QtY3JBOUKEB5xzrRfOKc"],
+// The numbers are stability and similarity. Higher stability is steadier and less expressive.
+// Lower similarity copies fewer of the flaws in the voice's original recordings.
+const voices = new Map([
+  ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
+  ["lauren-b-smooth", "DODLEQrClDo8wCz460ld-v4-0.6_0.4"],
+  ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
+  ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
 ]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
@@ -35,13 +39,14 @@ export function readConfig(env = process.env) {
   return {
     host,
     authToken: env.TWILIO_AUTH_TOKEN,
+    callPassword: env.CALL_PASSWORD,
     maxCalls: positive(env, "MAX_CALLS", 3),
     maxCallMinutes: positive(env, "MAX_CALL_MINUTES", 10),
     dailyMinutes: positive(env, "DAILY_CALL_MINUTES", 60),
   };
 }
 
-export function buildServer({ config, ai, log = console, limits = createLimits(config) }) {
+export function buildServer({ config, ai, env = process.env, log = console, limits = createLimits(config) }) {
   const fastify = Fastify();
   fastify.register(fastifyWs);
   fastify.register(fastifyFormBody);
@@ -57,8 +62,8 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
   };
 
   function sendCallInstructions(reply, selected) {
-    const voice = voiceIds.has(selected) ? selected : DEFAULT_VOICE;
-    const judyVoice = voiceIds.get(voice) + "-v4-0.35_0.8";
+    const voice = voices.has(selected) ? selected : DEFAULT_VOICE;
+    const judyVoice = voices.get(voice);
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
@@ -67,6 +72,17 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
       </Connect>
     </Response>`
     );
+  }
+
+  // The call page is online only with a good password, because anyone can find this address.
+  if (config.callPassword?.length >= SHORTEST_PASSWORD) {
+    addCallPage(fastify, {
+      origin: `https://${config.host}`, password: config.callPassword, ai, env,
+      maxCallMinutes: config.maxCallMinutes, hasRoom: limits.hasRoom,
+    });
+  } else {
+    if (config.callPassword) log.warn(`The call page is off: CALL_PASSWORD needs at least ${SHORTEST_PASSWORD} characters`);
+    fastify.get("/", async (_, reply) => reply.code(404).send("Judy's call page isn't switched on."));
   }
 
   fastify.get("/health", async () => ({ ok: true }));
