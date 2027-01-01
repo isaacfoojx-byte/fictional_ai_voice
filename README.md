@@ -1,6 +1,6 @@
 # Judy
 
-Judy is a fictional neighbour you can phone when you want someone to talk to. She has her own life story, but she mostly listens. She's voiced by AI and says so.
+Judy is a shy, fictional character you can phone when you want someone to talk to. She has her own life story, but she mostly listens. She's voiced by AI and says so. The line is for adults.
 
 **Judy isn't a counsellor or a crisis service.** If you or someone else is in danger, call your local emergency number.
 
@@ -8,7 +8,9 @@ Twilio Conversation Relay handles the call audio. A small Node server sends the 
 
 | File | What it does |
 |---|---|
-| `character.js` | Judy's story, manner and greeting |
+| `judy.md` | Who Judy is and how she talks, in plain text. Edit this to change her |
+| `character.js` | Her greeting, and the rules that come before her character |
+| `delivery.js` | How her voice sounds: slow and soft, excited, or shaky |
 | `safety.js` | Crisis phrases, the safety rating, and the fixed wording for urgent moments |
 | `call.js` | One call: safety check, reply, interruptions |
 | `ai.js` | Picks Gemini when `GEMINI_API_KEY` is set, otherwise Ollama |

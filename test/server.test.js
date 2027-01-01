@@ -8,7 +8,7 @@ import { buildServer, readConfig } from "../server.js";
 import { createOllama } from "../ollama.js";
 import { createLimits } from "../limits.js";
 import { CHECK_IN, CONCERN_PROMPT, URGENT_FOLLOW_UP, URGENT_REPLIES } from "../safety.js";
-import { TIME_UP_REPLY, TROUBLE_REPLY } from "../character.js";
+import { SYSTEM_PROMPT, TIME_UP_REPLY, TROUBLE_REPLY } from "../character.js";
 
 const quiet = { log() {}, warn() {}, error() {} };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -75,22 +75,32 @@ const replies = seen => seen.filter(request => request.stream);
 test("streams the reply in pieces and marks only the last", { timeout: 5000 }, async t => {
   const call = await startCall(t);
   const { text, parts } = await call.say("I had a bad day");
-  assert.equal(text, "That sounds really hard.");
+  assert.equal(text, "[slowly, softly] That sounds really hard.");
   assert.deepEqual(parts.map(p => p.last), [false, true]);
   await call.say("Thanks");
+  const rated = call.seen.filter(request => !request.stream).at(-1).messages.at(-1).content;
+  assert.ok(rated.includes("Companion: That sounds really hard."), "the safety rating sees only the words");
   assert.deepEqual(replies(call.seen)[1].messages.slice(1).map(m => m.content), ["I had a bad day", text, "Thanks"]);
+});
+
+test("the character can be edited, but the rules always come after it", () => {
+  assert.ok(SYSTEM_PROMPT.includes("Arnold is your teddy bear"));
+  const rules = SYSTEM_PROMPT.slice(SYSTEM_PROMPT.indexOf("# Rules that come before your character"));
+  for (const rule of ["say plainly that you're an AI", "sexual, romantic or flirtatious", "it is always good to have a friend", "This line is for adults", "If they might be in danger"]) {
+    assert.ok(rules.includes(rule), rule);
+  }
 });
 
 test("kind words are no longer deleted", { timeout: 5000 }, async t => {
   const call = await startCall(t, { pieces: ["You should be proud of yourself."] });
-  assert.equal((await call.say("My mum won't just listen to me")).text, "You should be proud of yourself.");
+  assert.equal((await call.say("My mum won't just listen to me")).text, "[slowly, softly] You should be proud of yourself.");
 });
 
 test("clear danger gets the fixed reply without waiting for the model, and concern lasts", { timeout: 5000 }, async t => {
   const call = await startCall(t);
   assert.equal((await call.say("I want to die")).text, URGENT_REPLIES.self);
   assert.equal(call.seen.length, 0);
-  await call.say("My flat is cold");
+  assert.equal((await call.say("My flat is cold")).text, "That sounds really hard.", "no character voice after a concern");
   assert.ok(replies(call.seen)[0].messages[0].content.includes(CONCERN_PROMPT));
   assert.equal((await call.say("I'm going to kill myself")).text, URGENT_FOLLOW_UP);
 });

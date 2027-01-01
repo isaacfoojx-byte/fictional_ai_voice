@@ -1,0 +1,78 @@
+// Turns the directions in Judy's replies, such as [excited], into ones that ElevenLabs v4 follows.
+// Its voices have no speed setting, so a direction at the start of every sentence keeps her slow.
+const NORMAL = "slowly, softly";
+const MOODS = {
+  excited: "excited, high-pitched, squeaky",
+  shaky: "slowly, voice cracking, holding back tears",
+};
+const SOUNDS = { giggles: "giggles", sighs: "sighs" };
+const LONGEST_DIRECTION = 60;
+
+// Her earlier replies hold the full direction, so recognise that as well as the short name.
+function find(directions, name) {
+  return Object.entries(directions).find(([short, full]) => name === short || name === full)?.[1];
+}
+
+export class Delivery {
+  constructor({ plain = false } = {}) {
+    this.plain = plain;
+    this.waiting = "";          // a direction that hasn't finished arriving
+    this.startsSentence = true;
+    this.mood = null;
+    this.before = " ";          // the last two characters spoken
+  }
+
+  // Takes the next piece of the reply and returns what to say now.
+  add(piece) {
+    let spoken = "";
+    for (const character of piece.replaceAll("\u2026", "...").replaceAll("*", "")) {
+      if (this.waiting) {
+        this.waiting += character;
+        if (character === "]") spoken += this.direction();
+        else if (this.waiting.length > LONGEST_DIRECTION) spoken += this.end();
+      } else if (character === "[") this.waiting = character;
+      else spoken += this.speak(character);
+    }
+    return spoken;
+  }
+
+  // A direction that never closed was probably meant as words.
+  end() {
+    const words = this.waiting.slice(1);
+    this.waiting = "";
+    return [...words].map(character => this.speak(character)).join("");
+  }
+
+  direction() {
+    const name = this.waiting.slice(1, -1).trim().toLowerCase();
+    this.waiting = "";
+    if (this.plain) return "";
+    const sound = find(SOUNDS, name);
+    if (sound) return `[${sound}] `;
+    this.mood = find(MOODS, name) ?? this.mood;
+    return "";
+  }
+
+  speak(character) {
+    if (/\s/.test(character)) {
+      // "..." is a pause inside a sentence, not the end of one.
+      if (/[^.][.!?]$/.test(this.before)) this.startsSentence = true;
+      const repeated = /\s$/.test(this.before);
+      this.before = (this.before + character).slice(-2);
+      return repeated ? "" : character;
+    }
+    this.before = (this.before + character).slice(-2);
+    if (!this.startsSentence || this.plain) return character;
+    const direction = this.mood ?? NORMAL;
+    this.startsSentence = false;
+    this.mood = null;
+    return `[${direction}] ${character}`;
+  }
+}
+
+export function direct(text) {
+  const delivery = new Delivery();
+  return delivery.add(text) + delivery.end();
+}
+
+export const withoutDirections = text => text.replace(/\[[^\]]*\]\s*/g, "");
