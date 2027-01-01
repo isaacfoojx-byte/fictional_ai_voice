@@ -55,7 +55,7 @@ async function startCall(t, behaviour = {}, options = {}) {
   ws.on("message", data => { messages.push(JSON.parse(data)); wake(); });
   await once(ws, "open");
   const send = message => ws.send(JSON.stringify(message));
-  send({ type: "setup", callSid: "CA1" });
+  send({ type: "setup", callSid: "CA1", customParameters: { style: options.style } });
   let read = 0;
   // Collects everything Judy says until a message marked as the last.
   async function judySays() {
@@ -75,7 +75,7 @@ const replies = seen => seen.filter(request => request.stream);
 test("streams the reply in pieces and marks only the last", { timeout: 5000 }, async t => {
   const call = await startCall(t);
   const { text, parts } = await call.say("I had a bad day");
-  assert.equal(text, "[slowly, softly] That sounds really hard.");
+  assert.equal(text, "[softly, slightly higher-pitched] That sounds really hard.");
   assert.deepEqual(parts.map(p => p.last), [false, true]);
   await call.say("Thanks");
   const rated = call.seen.filter(request => !request.stream).at(-1).messages.at(-1).content;
@@ -91,9 +91,17 @@ test("the character can be edited, but the rules always come after it", () => {
   }
 });
 
+test("the higher voice keeps its style from the greeting through the call", { timeout: 5000 }, async t => {
+  const call = await startCall(t, {}, { style: "higher" });
+  assert.equal((await call.say("I had a bad day")).text, "[soft, bright, high-pitched voice] That sounds really hard.");
+  const twiml = (await call.app.inject("/twiml?JudyVoice=lauren-b-higher")).body;
+  assert.match(twiml, /welcomeGreeting="\[soft, bright, high-pitched voice\] Um/);
+  assert.match(twiml, /<Parameter name="style" value="higher" \/>\s*<\/ConversationRelay>/);
+});
+
 test("kind words are no longer deleted", { timeout: 5000 }, async t => {
   const call = await startCall(t, { pieces: ["You should be proud of yourself."] });
-  assert.equal((await call.say("My mum won't just listen to me")).text, "[slowly, softly] You should be proud of yourself.");
+  assert.equal((await call.say("My mum won't just listen to me")).text, "[softly, slightly higher-pitched] You should be proud of yourself.");
 });
 
 test("clear danger gets the fixed reply without waiting for the model, and concern lasts", { timeout: 5000 }, async t => {

@@ -18,9 +18,12 @@ const BACKUP_VOICE = "talia";
 // The ElevenLabs numbers are stability and similarity.
 const voices = new Map([
   ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
+  ["lauren-b-higher", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
   ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
   ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
 ]);
+// The same voice, asked to speak higher. Judy's other voices use the gentle style.
+const styles = new Map([["lauren-b-higher", "higher"]]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 function positive(env, name, fallback) {
@@ -66,11 +69,14 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
       return reply.type("text/xml").send("<Response><Say>Sorry, this server doesn't have that voice yet.</Say><Hangup/></Response>");
     }
     const judyVoice = voices.get(voice);
+    const style = styles.get(voice) ?? "gentle";
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
       <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai)))}" />
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai), style))}">
+          <Parameter name="style" value="${style}" />
+        </ConversationRelay>
       </Connect>
     </Response>`
     );
@@ -139,7 +145,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
             callSid = message.callSid;
             log.log("Setup for call:", callSid);
             limits.started(callSid);
-            call = new Call({ ai, log, send: (token, last) => sendJson({ type: "text", token, last }) });
+            call = new Call({ ai, log, style: message.customParameters?.style, send: (token, last) => sendJson({ type: "text", token, last }) });
             timeUp = setTimeout(endWhenTimeIsUp, limits.maxCallMs);
             break;
           case "prompt":

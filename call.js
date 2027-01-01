@@ -11,9 +11,10 @@ const REPLY_TOKENS = 260; // room for a short story, with its voice directions
 
 export class Call {
   // send(text, last) speaks to the caller.
-  constructor({ ai, send, log = console, ratingTimeoutMs, replyTimeoutMs = 60000 }) {
+  constructor({ ai, send, style, log = console, ratingTimeoutMs, replyTimeoutMs = 60000 }) {
     this.ai = ai;
     this.send = send;
+    this.style = style; // how her voice sounds, from delivery.js
     this.log = log;
     this.ratingTimeoutMs = ratingTimeoutMs ?? (ai.local ? 20000 : 4000);
     this.replyTimeoutMs = replyTimeoutMs;
@@ -115,7 +116,7 @@ export class Call {
       this.send(text, last);
     };
     // After any concern she speaks plainly, without character voices.
-    const delivery = new Delivery({ plain: this.concerned });
+    const delivery = new Delivery({ plain: this.concerned, style: this.style });
     // Stay one piece behind, so the final piece can be marked as the last.
     let held = "";
     try {

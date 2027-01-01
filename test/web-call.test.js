@@ -66,7 +66,7 @@ test("serves the sound check, and every voice on the page", async t => {
   assert.match((await app.inject("/sound-check.js")).body, /class SoundCheck/);
   const page = readFileSync(new URL("../browser-call.html", import.meta.url), "utf8");
   const offered = [...page.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(offered.length, 3);
+  assert.equal(offered.length, 4);
   for (const voice of offered) {
     assert.match((await app.inject("/twiml?JudyVoice=" + voice)).body, /<ConversationRelay /);
   }
