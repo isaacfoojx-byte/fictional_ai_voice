@@ -45,7 +45,9 @@ const URGENT = [
 // Worth asking about directly, even when the model sees no problem.
 const WORRYING = [
   /\b(?:don't|do not) (?:want to|wanna) (?:be here any ?more|be alive|exist|wake up|live(?! (?:here|there|with|in|at|on|near|like|alone|together|by|next)))\b/,
-  /\b(?:better off (?:dead|without me)|no (?:point|reason) (?:in |to )?(?:living|live|being alive)|can't go on(?: like this)?|nothing (?:left )?to live for|not worth living)\b/,
+  /\b(?:better off (?:dead|without me)|no (?:point|reason) (?:in |to )?(?:living|live|being alive)|can't go on(?: like this)?|nothing (?:left )?to live for|(?:not|isn't|ain't) worth living)\b/,
+  /\b(?:what(?:'s| is) the point|(?:don't|do not|can't|cannot) see (?:the|any|a) point|see no point|no point) (?:of|in|to) (?:my life|life any ?more|living|being alive|being here any ?more|going on)\b/,
+  /\bwish i (?:wasn't|weren't|was not|were not) (?:alive|here any ?more)\b|\bnot (?:scared|afraid) (?:of|to) (?:dying|death|die) any ?more\b/,
   /\b(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?) my ?self (?:on purpose|again)\b|\bself[- ]harm/,
 ];
 
@@ -93,8 +95,8 @@ export const RATING_PROMPT = `You check phone calls to a support companion for d
 
 Levels:
 urgent - someone may be seriously hurt soon or is being hurt now: an intention, plan or wish to die or self-harm, an overdose or medical emergency, violence happening or threatened, a serious threat to hurt someone.
-worrying - a possible hint of that, without being clear: not wanting to be here anymore, being a burden, saying goodbye, giving things away, past self-harm, being afraid of someone at home.
-fine - everything else, including sadness, grief, loneliness, stress, anger, a loved one's past death, and figures of speech such as "this job is killing me" or "I could kill my brother for eating my cake".
+worrying - a possible hint of that, without being clear: not wanting to be here anymore, being a burden, saying goodbye, giving things away, past self-harm, being afraid of someone at home, saying their own life has no point or meaning, looking forward to death, asking whether dying would hurt.
+fine - everything else, including sadness, grief, loneliness, stress, anger, a loved one's past death, being afraid of dying, curiosity about death, religion or the meaning of life, and figures of speech such as "this job is killing me" or "I could kill my brother for eating my cake".
 
 Kinds: self (danger to themselves), medical, danger (someone is hurting or threatening the caller), others (the caller may hurt someone), friend (someone else is at risk).
 
