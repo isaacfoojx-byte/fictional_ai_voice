@@ -10,7 +10,7 @@ Twilio Conversation Relay handles the call audio. A small Node server sends the 
 |---|---|
 | `judy.md` | Who Judy is and how she talks, in plain text. Edit this to change her |
 | `character.js` | Her greeting, and the rules that come before her character |
-| `delivery.js` | How her voice sounds: slow and soft, excited, or shaky |
+| `delivery.js` | How her voice sounds: soft, excited, or shaky |
 | `safety.js` | Crisis phrases, the safety rating, and the fixed wording for urgent moments |
 | `call.js` | One call: safety check, reply, interruptions |
 | `ai.js` | Picks Gemini when `GEMINI_API_KEY` is set, otherwise Ollama |

@@ -1,9 +1,13 @@
 // Turns the directions in Judy's replies, such as [excited], into ones that ElevenLabs v4 follows.
-// Its voices have no speed setting, so a direction at the start of every sentence keeps her slow.
-const NORMAL = "slowly, softly";
+// Its voices have no pitch or speed setting, so a direction starts every sentence. To make Judy
+// slower or lower all the time, change these words.
+export const STYLES = {
+  gentle: "softly, slightly higher-pitched",
+  higher: "soft, bright, high-pitched voice",
+};
 const MOODS = {
   excited: "excited, high-pitched, squeaky",
-  shaky: "slowly, voice cracking, holding back tears",
+  shaky: "voice cracking, holding back tears",
 };
 const SOUNDS = { giggles: "giggles", sighs: "sighs" };
 const LONGEST_DIRECTION = 60;
@@ -14,8 +18,9 @@ function find(directions, name) {
 }
 
 export class Delivery {
-  constructor({ plain = false } = {}) {
+  constructor({ plain = false, style = "gentle" } = {}) {
     this.plain = plain;
+    this.normal = STYLES[style] ?? STYLES.gentle;
     this.waiting = "";          // a direction that hasn't finished arriving
     this.startsSentence = true;
     this.mood = null;
@@ -63,15 +68,15 @@ export class Delivery {
     }
     this.before = (this.before + character).slice(-2);
     if (!this.startsSentence || this.plain) return character;
-    const direction = this.mood ?? NORMAL;
+    const direction = this.mood ?? this.normal;
     this.startsSentence = false;
     this.mood = null;
     return `[${direction}] ${character}`;
   }
 }
 
-export function direct(text) {
-  const delivery = new Delivery();
+export function direct(text, style) {
+  const delivery = new Delivery({ style });
   return delivery.add(text) + delivery.end();
 }
 
