@@ -21,13 +21,11 @@ const voices = new Map([
   // Naturally higher and smoother than Lauren B in Twilio's samples. Being compared with her.
   ["maria", "vZzlAds9NzvLsFSWp0qk-v4-0.35_0.8"],
   ["callie", "7YaUDeaStRuoYg3FKsmU-v4-0.35_0.8"],
-  ["zara", "jqcCZkN6Knx8BJ5TBdYR-v4-0.35_0.8"],
-  ["ash", "m3yAHyFEFKtbCIM5n7GF-v4-0.35_0.8"],
   ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
   ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
 ]);
 // How each voice is asked to speak, from delivery.js. The others use the gentle style.
-const styles = new Map([["lauren-b", "higher"], ["maria", "natural"], ["callie", "natural"], ["zara", "natural"], ["ash", "natural"]]);
+const styles = new Map([["lauren-b", "higher"], ["maria", "natural"], ["callie", "natural"]]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 function positive(env, name, fallback) {
