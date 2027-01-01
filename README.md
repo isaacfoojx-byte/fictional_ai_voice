@@ -13,6 +13,7 @@ Twilio Conversation Relay handles the call audio. A small Node server sends the 
 | `call.js` | One call: safety check, reply, interruptions |
 | `ai.js` | Picks Gemini when `GEMINI_API_KEY` is set, otherwise Ollama |
 | `gemini.js`, `ollama.js` | The connection to each AI service |
+| `web-call.js`, `browser-call.html` | The page for calling from a browser |
 | `limits.js`, `server.js` | Call limits and the Twilio connection |
 
 ## How the safety check works
@@ -38,6 +39,14 @@ The free server sleeps after 15 minutes without activity, and a call made while 
 **Before judges call:** change `plan` in `render.yaml` to `0.5c-512mb` (about $7 a month), which doesn't sleep. Make the change in the file, because the Blueprint can undo a change made only in Render's dashboard.
 
 `MAX_CALLS`, `MAX_CALL_MINUTES` and `DAILY_CALL_MINUTES` protect your Twilio credit. The daily count starts again if the server restarts. Someone who may be in danger gets twice the usual call length.
+
+### Calls from a browser
+
+The server's own address, `https://<your-render-hostname>/`, shows a page for calling Judy. It sounds fuller than most phone calls. Visitors need a password.
+
+1. In the Twilio Console, create a TwiML App whose Voice Request URL is `https://<your-render-hostname>/twiml`, and a standard API key.
+2. On the server's **Environment** page in Render, add `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` and `TWILIO_TWIML_APP_SID`.
+3. Add `CALL_PASSWORD`, with at least 10 characters. The page stays off without it. Give it to judges in your Devpost testing instructions, and never put it in this repository or the video.
 
 ## Run it on your computer
 

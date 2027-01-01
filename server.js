@@ -8,6 +8,7 @@ import { createAi } from "./ai.js";
 import { Call } from "./call.js";
 import { BUSY_MESSAGE, TIME_UP_REPLY, welcomeGreeting } from "./character.js";
 import { createLimits } from "./limits.js";
+import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 
 // Pick ElevenLabs voices from Twilio's own voice finder:
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
@@ -35,13 +36,14 @@ export function readConfig(env = process.env) {
   return {
     host,
     authToken: env.TWILIO_AUTH_TOKEN,
+    callPassword: env.CALL_PASSWORD,
     maxCalls: positive(env, "MAX_CALLS", 3),
     maxCallMinutes: positive(env, "MAX_CALL_MINUTES", 10),
     dailyMinutes: positive(env, "DAILY_CALL_MINUTES", 60),
   };
 }
 
-export function buildServer({ config, ai, log = console, limits = createLimits(config) }) {
+export function buildServer({ config, ai, env = process.env, log = console, limits = createLimits(config) }) {
   const fastify = Fastify();
   fastify.register(fastifyWs);
   fastify.register(fastifyFormBody);
@@ -67,6 +69,17 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
       </Connect>
     </Response>`
     );
+  }
+
+  // The call page is online only with a good password, because anyone can find this address.
+  if (config.callPassword?.length >= SHORTEST_PASSWORD) {
+    addCallPage(fastify, {
+      origin: `https://${config.host}`, password: config.callPassword, ai, env,
+      maxCallMinutes: config.maxCallMinutes, hasRoom: limits.hasRoom,
+    });
+  } else {
+    if (config.callPassword) log.warn(`The call page is off: CALL_PASSWORD needs at least ${SHORTEST_PASSWORD} characters`);
+    fastify.get("/", async (_, reply) => reply.code(404).send("Judy's call page isn't switched on."));
   }
 
   fastify.get("/health", async () => ({ ok: true }));
