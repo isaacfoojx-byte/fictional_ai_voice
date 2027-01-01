@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { createAi } from "./ai.js";
 import { Call } from "./call.js";
 import { BUSY_MESSAGE, TIME_UP_REPLY, welcomeGreeting } from "./character.js";
+import { direct } from "./delivery.js";
 import { createLimits } from "./limits.js";
 import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 
@@ -69,7 +70,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
       <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(welcomeGreeting(ai))}" />
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai)))}" />
       </Connect>
     </Response>`
     );

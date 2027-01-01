@@ -4,8 +4,10 @@ import {
   checkPhrases, checkPhrasesWithoutModel, confirmsDanger, moreSerious, parseRating,
 } from "./safety.js";
 import { LOST_THREAD_REPLY, SYSTEM_PROMPT, TROUBLE_REPLY, asksAboutPrivacy, privacyReply } from "./character.js";
+import { Delivery, withoutDirections } from "./delivery.js";
 
 const RATING_CONTEXT = 6; // earlier lines the safety rating sees
+const REPLY_TOKENS = 260; // room for a short story, with its voice directions
 
 export class Call {
   // send(text, last) speaks to the caller.
@@ -52,7 +54,7 @@ export class Call {
     // Rate the message and write the reply at the same time, but say nothing until the rating is in.
     const signal = AbortSignal.any([turn.signal, AbortSignal.timeout(this.replyTimeoutMs)]);
     const replyAbort = new AbortController();
-    const reply = this.ai.stream(this.replyMessages(), { signal: AbortSignal.any([signal, replyAbort.signal]) });
+    const reply = this.ai.stream(this.replyMessages(), { maxTokens: REPLY_TOKENS, signal: AbortSignal.any([signal, replyAbort.signal]) });
     const firstPiece = reply.next();
     firstPiece.catch(() => {}); // handled below; it may fail while we wait for the rating
     const rating = await this.rate(words, signal);
@@ -79,7 +81,7 @@ export class Call {
 
   async rate(words, signal) {
     const lines = this.history.slice(-RATING_CONTEXT - 1, -1)
-      .map(({ role, content }) => `${role === "user" ? "Caller" : "Companion"}: ${content}`);
+      .map(({ role, content }) => `${role === "user" ? "Caller" : "Companion"}: ${withoutDirections(content)}`);
     const content = `Earlier lines:\n${lines.join("\n") || "(none)"}\n\nCaller's latest message:\n${words}`;
     try {
       const answer = await this.ai.complete(
@@ -112,16 +114,22 @@ export class Call {
       message.content += text;
       this.send(text, last);
     };
+    // After any concern she speaks plainly, without character voices.
+    const delivery = new Delivery({ plain: this.concerned });
     // Stay one piece behind, so the final piece can be marked as the last.
     let held = "";
     try {
       for (let next = await firstPiece; !next.done; next = await reply.next()) {
         if (turn.signal.aborted) return;
-        if (held.trim() || message.content) add(held, false);
-        else next.value = held + next.value;
-        held = next.value;
+        const spoken = delivery.add(next.value);
+        if (!spoken) continue;
+        if (held.trim()) {
+          add(held, false);
+          held = spoken;
+        } else held += spoken;
       }
       if (turn.signal.aborted) return;
+      held += delivery.end();
       if (!held.trim() && !message.content) throw new Error("The AI returned an empty reply");
       add(held, true);
     } catch (error) {
