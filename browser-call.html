@@ -38,7 +38,8 @@
       const response = await fetch("/token", { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not get a call token.");
-      device = new Twilio.Device(data.token);
+      // Twilio prefers pcmu, which sounds like an old phone line. Opus carries much fuller sound.
+      device = new Twilio.Device(data.token, { codecPreferences: ["opus", "pcmu"] });
       device.on("error", error => finish(error.message));
       const call = await device.connect({
         params: { JudyVoice: voice.value },
