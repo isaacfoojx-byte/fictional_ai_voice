@@ -21,6 +21,10 @@
   #end { background: var(--end); }
   :focus-visible { outline: 3px solid var(--call); outline-offset: 2px; }
   #status { min-height: 3em; margin: 1rem 0; }
+  details { margin: 0 0 1rem; font-size: .9375rem; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: .5rem 0; }
+  details ul { margin: 0; padding-left: 1.2rem; color: var(--soft); }
   .notes { border-top: 1px solid var(--line); padding-top: 1rem; font-size: .9375rem; color: var(--soft); }
   .notes p { margin: 0 0 .6rem; }
 </style>
@@ -29,18 +33,24 @@
   <p class="intro">She's a fictional neighbour voiced by AI, and a good listener.</p>
   <form id="form">
     <label id="password-row" {{PASSWORD_ATTRIBUTES}}>Password <input id="password" type="password" autocomplete="current-password"></label>
-    <label>Voice <select id="voice"><option value="lauren-b">Lauren B</option><option value="talia">Talia</option><option value="maisie">Maisie</option></select></label>
+    <label>Voice <select id="voice"><option value="lauren-b">Lauren B</option><option value="lauren-b-smooth">Lauren B (smoother)</option><option value="talia">Talia</option><option value="maisie">Maisie</option></select></label>
     <button id="start">Call Judy</button>
     <button id="end" type="button" hidden>Hang up</button>
   </form>
   <p id="status" role="status">You'll need a microphone. Headphones sound best.</p>
+  <details id="sound" hidden>
+    <summary>Sound check</summary>
+    <p id="sound-advice"></p>
+    <ul id="sound-lines"></ul>
+  </details>
   <div class="notes">
     <p>For adults aged 18 and over. Judy isn't a counsellor or a crisis service. If you're in danger, call your local emergency number.</p>
     <p>{{PRIVACY_NOTICE}}</p>
   </div>
 </main>
 <script src="/sdk.js"></script>
-<script>
+<script type="module">
+  import { SoundCheck } from "/sound-check.js";
   const form = document.querySelector("#form");
   const passwordRow = document.querySelector("#password-row");
   const password = document.querySelector("#password");
@@ -48,6 +58,18 @@
   const start = document.querySelector("#start");
   const end = document.querySelector("#end");
   const status = document.querySelector("#status");
+
+  const sound = document.querySelector("#sound");
+  function showSound(check) {
+    const { advice, lines } = check.report();
+    document.querySelector("#sound-advice").textContent = advice;
+    document.querySelector("#sound-lines").replaceChildren(...lines.map(line => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }));
+    sound.hidden = false;
+  }
 
   function setBusy(busy) {
     start.disabled = voice.disabled = password.disabled = busy;
@@ -62,9 +84,14 @@
     }
     let device;
     let finished = false;
+    let check;
     function finish(message) {
       if (finished) return;
       finished = true;
+      if (check) {
+        showSound(check);
+        check.stop();
+      }
       device?.destroy();
       status.textContent = message;
       setBusy(false);
@@ -96,6 +123,18 @@
       start.hidden = true;
       end.hidden = false;
       end.onclick = () => call.disconnect();
+      call.on("sample", sample => {
+        // The sound check is a bonus: if it can't run, the call carries on.
+        try {
+          const stream = call.getRemoteStream();
+          if (!check && stream) check = new SoundCheck(stream);
+          if (!check) return;
+          check.addSample(sample);
+          showSound(check);
+        } catch (error) {
+          console.warn("Sound check failed:", error);
+        }
+      });
       call.on("accept", () => {
         status.textContent = "You're connected. Start talking after Judy's greeting.";
       });

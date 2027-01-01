@@ -14,10 +14,13 @@ import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
 const DEFAULT_VOICE = "lauren-b";
 const BACKUP_VOICE = "talia";
-const voiceIds = new Map([
-  ["lauren-b", "DODLEQrClDo8wCz460ld"],
-  ["talia", "OZ0L6eISlOejga3XjDFt"],
-  ["maisie", "QtY3JBOUKEB5xzrRfOKc"],
+// The numbers are stability and similarity. Higher stability is steadier and less expressive.
+// Lower similarity copies fewer of the flaws in the voice's original recordings.
+const voices = new Map([
+  ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
+  ["lauren-b-smooth", "DODLEQrClDo8wCz460ld-v4-0.6_0.4"],
+  ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
+  ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
 ]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
@@ -59,8 +62,8 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
   };
 
   function sendCallInstructions(reply, selected) {
-    const voice = voiceIds.has(selected) ? selected : DEFAULT_VOICE;
-    const judyVoice = voiceIds.get(voice) + "-v4-0.35_0.8";
+    const voice = voices.has(selected) ? selected : DEFAULT_VOICE;
+    const judyVoice = voices.get(voice);
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>

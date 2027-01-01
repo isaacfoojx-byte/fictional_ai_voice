@@ -1,0 +1,84 @@
+// Runs in the browser during a call, and works out why Judy sounds the way she does.
+// It measures the sound but never records it.
+const SPEECH = [300, 3400]; // what an old phone line carries
+const FULL = [4500, 7500];  // heard only when the sound is fuller than that
+const QUIETEST_SPEECH_DB = -100;
+const SPEECH_FRAMES_NEEDED = 40;
+const WIDEST_GAP_DB = 45;
+
+function average(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+export class SoundCheck {
+  constructor(stream) {
+    // The output's own rate drops when a Bluetooth headset switches to its call mode.
+    const output = new AudioContext();
+    this.outputRate = output.sampleRate;
+    output.close();
+    this.context = new AudioContext({ sampleRate: 48000 });
+    this.context.resume();
+    this.analyser = this.context.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0;
+    this.analyser.minDecibels = -140;
+    this.source = this.context.createMediaStreamSource(stream);
+    this.source.connect(this.analyser);
+    this.bins = new Float32Array(this.analyser.frequencyBinCount);
+    this.gaps = [];
+    this.samples = [];
+    this.timer = setInterval(() => this.measure(), 50);
+  }
+
+  band([from, to]) {
+    const width = this.context.sampleRate / this.analyser.fftSize;
+    return Math.max(-140, average(this.bins.subarray(Math.round(from / width), Math.round(to / width))));
+  }
+
+  measure() {
+    this.analyser.getFloatFrequencyData(this.bins);
+    const all = Math.max(this.band(SPEECH), this.band(FULL));
+    if (all < QUIETEST_SPEECH_DB) return; // nobody is talking
+    this.gaps.push(this.band(SPEECH) - this.band(FULL));
+  }
+
+  // Twilio's own once-a-second report on the connection.
+  addSample({ codecName, mos, jitter, packetsLostFraction }) {
+    this.samples.push({ codecName, mos, jitter, lost: packetsLostFraction });
+  }
+
+  // "full", "phone", or null until there has been enough speech. "s" and "sh" sounds
+  // carry the high part, so look at the fullest moments rather than the average.
+  range() {
+    if (this.gaps.length < SPEECH_FRAMES_NEEDED) return null;
+    const sorted = [...this.gaps].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length * 0.1)] < WIDEST_GAP_DB ? "full" : "phone";
+  }
+
+  report() {
+    const format = this.samples.at(-1)?.codecName?.toLowerCase();
+    const range = this.range();
+    const scores = this.samples.map(sample => sample.mos).filter(Number.isFinite);
+    const mos = scores.length ? average(scores) : null;
+    const poorConnection = mos !== null && mos < 3.5;
+    const headset = this.outputRate <= 24000;
+    let advice = "Let Judy talk for a few seconds to finish this check.";
+    if (headset) advice = "Your headset seems to be in its lower-quality call mode. Try wired headphones or your computer's speakers.";
+    else if (poorConnection) advice = "Your internet connection is making the sound rough. Try another network.";
+    else if (format === "pcmu") advice = "This call is using the basic phone format. Refresh the page and call again.";
+    else if (range === "phone") advice = "The sound reaching your browser is already limited to phone quality, so the limit is before this page.";
+    else if (range === "full") advice = "Full sound is reaching your browser. Any roughness left is in the voice itself, so try another voice.";
+    const lines = [
+      `Format: ${format ? { opus: "Opus (fuller)", pcmu: "PCMU (basic phone)" }[format] ?? format : "not known yet"}`,
+      `Range: ${{ full: "full", phone: "phone quality only" }[range] ?? "not measured yet"}`,
+      `Connection: ${mos === null ? "not measured yet" : `${poorConnection ? "poor" : "good"} (${mos.toFixed(1)} out of 4.5)`}`,
+      `Your sound output: ${this.outputRate / 1000} kHz`,
+    ];
+    return { format, range, mos, outputRate: this.outputRate, advice, lines };
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    if (this.context.state !== "closed") this.context.close();
+  }
+}

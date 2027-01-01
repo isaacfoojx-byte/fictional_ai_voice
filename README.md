@@ -14,6 +14,7 @@ Twilio Conversation Relay handles the call audio. A small Node server sends the 
 | `ai.js` | Picks Gemini when `GEMINI_API_KEY` is set, otherwise Ollama |
 | `gemini.js`, `ollama.js` | The connection to each AI service |
 | `web-call.js`, `browser-call.html` | The page for calling from a browser |
+| `sound-check.js` | Shows on the page which audio format a call uses and how full the sound is |
 | `limits.js`, `server.js` | Call limits and the Twilio connection |
 
 ## How the safety check works

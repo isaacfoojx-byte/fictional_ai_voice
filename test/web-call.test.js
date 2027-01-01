@@ -59,3 +59,10 @@ test("the page gives a privacy notice that fits the AI, and never the password",
     assert.ok(!page.includes(password) && !page.includes("{{"));
   }
 });
+
+test("serves the sound check, and both versions of Judy's voice", async t => {
+  const app = server(t, { config: { authToken: undefined } });
+  assert.match((await app.inject("/sound-check.js")).body, /class SoundCheck/);
+  assert.match((await app.inject("/twiml")).body, /voice="DODLEQrClDo8wCz460ld-v4-0\.35_0\.8"/);
+  assert.match((await app.inject("/twiml?JudyVoice=lauren-b-smooth")).body, /voice="DODLEQrClDo8wCz460ld-v4-0\.6_0\.4"/);
+});

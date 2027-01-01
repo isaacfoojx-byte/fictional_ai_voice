@@ -35,6 +35,9 @@ export function addCallPage(app, { origin, password, ai, env = process.env, maxC
   app.get("/sdk.js", async (_, reply) => reply.type("application/javascript")
     .send(await file("./node_modules/@twilio/voice-sdk/dist/twilio.min.js")));
 
+  app.get("/sound-check.js", async (_, reply) => reply.type("application/javascript").header("Cache-Control", "no-cache")
+    .send(await file("./sound-check.js")));
+
   app.post("/token", { bodyLimit: 2048 }, async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     if (request.headers.origin !== origin) return reply.code(403).send({ error: "Please open this page at its own address." });
