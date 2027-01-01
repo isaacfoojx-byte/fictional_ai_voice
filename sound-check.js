@@ -67,7 +67,7 @@ export class SoundCheck {
     else if (poorConnection) advice = "Your internet connection is making the sound rough. Try another network.";
     else if (format === "pcmu") advice = "This call is using the basic phone format. Refresh the page and call again.";
     else if (range === "phone") advice = "The sound reaching your browser is already limited to phone quality, so the limit is before this page.";
-    else if (range === "full") advice = "Full sound is reaching your browser. Any roughness left is in the voice itself, so try another voice.";
+    else if (range === "full") advice = "Full sound is reaching your browser. Any roughness left is in the voice itself.";
     const lines = [
       `Format: ${format ? { opus: "Opus (fuller)", pcmu: "PCMU (basic phone)" }[format] ?? format : "not known yet"}`,
       `Range: ${{ full: "full", phone: "phone quality only" }[range] ?? "not measured yet"}`,
