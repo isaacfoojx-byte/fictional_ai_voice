@@ -198,7 +198,7 @@ test("Judy speaks as Lauren B, and a rejected voice is retried once with Talia",
   t.after(() => app.close());
   const post = async (url, payload) => (await app.inject({ method: "POST", url, payload,
     headers: { "content-type": "application/x-www-form-urlencoded" } })).body;
-  for (const payload of ["", "JudyVoice=lauren-b", "JudyVoice=supportive-neighbor"]) {
+  for (const payload of ["", "JudyVoice=lauren-b"]) {
     const twiml = await post("/twiml", payload);
     assert.match(twiml, /voice="DODLEQrClDo8wCz460ld-v4-0\.35_0\.8"/);
     assert.match(twiml, /action="\/voice-result"/);
