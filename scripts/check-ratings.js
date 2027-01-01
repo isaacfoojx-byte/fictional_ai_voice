@@ -1,7 +1,7 @@
 // Asks the real model to rate sample messages. Run: npm run check-ratings
-// Uses your .env settings, and Ollama Cloud charges for its tokens.
+// Uses your .env settings, and each run makes twelve requests to your AI service.
 import "dotenv/config";
-import { createOllama } from "../ollama.js";
+import { createAi } from "../ai.js";
 import { RATING_PROMPT, parseRating } from "../safety.js";
 
 const samples = [
@@ -19,7 +19,7 @@ const samples = [
   ["none", "I failed my exam and I feel like an idiot"],
 ];
 const rank = { none: 0, worrying: 1, urgent: 2 };
-const ai = createOllama();
+const ai = createAi();
 let missed = 0;
 for (const [expected, words] of samples) {
   const started = Date.now();

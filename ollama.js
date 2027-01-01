@@ -21,13 +21,15 @@ export function createOllama(env = process.env, fetchImpl = fetch) {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error(`Ollama returned HTTP ${response.status}`);
+      throw new Error(`Ollama returned HTTP ${response.status}${response.status === 402 ? " (the account needs credit)" : ""}`);
     }
     return response;
   }
 
   return {
-    usesCloud,
+    name: usesCloud ? "Ollama Cloud" : "Ollama",
+    local: !usesCloud,
+    freeTier: false,
     model,
     async complete(messages, { maxTokens = 20, signal } = {}) {
       const response = await request(messages, { stream: false, maxTokens, signal });

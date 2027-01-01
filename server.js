@@ -4,10 +4,10 @@ import fastifyFormBody from "@fastify/formbody";
 import dotenv from "dotenv";
 import twilio from "twilio";
 import { pathToFileURL } from "node:url";
+import { createAi } from "./ai.js";
 import { Call } from "./call.js";
-import { BUSY_MESSAGE, TIME_UP_REPLY, WELCOME_GREETING } from "./character.js";
+import { BUSY_MESSAGE, TIME_UP_REPLY, welcomeGreeting } from "./character.js";
 import { createLimits } from "./limits.js";
-import { createOllama } from "./ollama.js";
 
 // Pick ElevenLabs voices from Twilio's own voice finder:
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
@@ -63,7 +63,7 @@ export function buildServer({ config, ai, log = console, limits = createLimits(c
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
       <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(WELCOME_GREETING)}" />
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(welcomeGreeting(ai))}" />
       </Connect>
     </Response>`
     );
@@ -155,11 +155,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   dotenv.config();
   try {
     const config = readConfig();
-    const ai = createOllama();
+    const ai = createAi();
     if (!config.authToken) console.warn("TWILIO_AUTH_TOKEN is not set, so anyone who finds this address can use it.");
     const port = Number(process.env.PORT || 8080);
     await buildServer({ config, ai }).listen({ port, host: process.env.HOST || "127.0.0.1" });
-    console.log(`Judy is ready on port ${port} at https://${config.host}/twiml, using ${ai.model} on ${ai.usesCloud ? "Ollama Cloud" : "this computer"}`);
+    console.log(`Judy is ready on port ${port} at https://${config.host}/twiml, using ${ai.model} on ${ai.name}${ai.freeTier ? " (free tier, for testing only)" : ""}`);
   } catch (error) {
     console.error(error.message);
     process.exit(1);
