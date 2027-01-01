@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildServer } from "../server.js";
@@ -60,9 +61,17 @@ test("the page gives a privacy notice that fits the AI, and never the password",
   }
 });
 
-test("serves the sound check, and both versions of Judy's voice", async t => {
+test("serves the sound check, and every voice on the page", async t => {
   const app = server(t, { config: { authToken: undefined } });
   assert.match((await app.inject("/sound-check.js")).body, /class SoundCheck/);
-  assert.match((await app.inject("/twiml")).body, /voice="DODLEQrClDo8wCz460ld-v4-0\.35_0\.8"/);
-  assert.match((await app.inject("/twiml?JudyVoice=lauren-b-smooth")).body, /voice="DODLEQrClDo8wCz460ld-v4-0\.6_0\.4"/);
+  const page = readFileSync(new URL("../browser-call.html", import.meta.url), "utf8");
+  const offered = [...page.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(offered.length, 5);
+  for (const voice of offered) {
+    assert.match((await app.inject("/twiml?JudyVoice=" + voice)).body, /<ConversationRelay /);
+  }
+  assert.match((await app.inject("/twiml?JudyVoice=aoede")).body, /ttsProvider="Google" voice="en-US-Chirp3-HD-Aoede"/);
+  assert.match((await app.inject("/twiml?JudyVoice=joanna")).body, /ttsProvider="Amazon" voice="Joanna-Generative"/);
+  const unknown = (await app.inject("/twiml?JudyVoice=nobody")).body;
+  assert.ok(unknown.includes("doesn't have that voice yet") && !unknown.includes("ConversationRelay"));
 });

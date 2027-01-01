@@ -14,13 +14,14 @@ import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
 const DEFAULT_VOICE = "lauren-b";
 const BACKUP_VOICE = "talia";
-// The numbers are stability and similarity. Higher stability is steadier and less expressive.
-// Lower similarity copies fewer of the flaws in the voice's original recordings.
+// The ElevenLabs numbers are stability and similarity.
 const voices = new Map([
-  ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
-  ["lauren-b-smooth", "DODLEQrClDo8wCz460ld-v4-0.6_0.4"],
-  ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
-  ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
+  ["lauren-b", { provider: "ElevenLabs", id: "DODLEQrClDo8wCz460ld-v4-0.35_0.8" }],
+  ["talia", { provider: "ElevenLabs", id: "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8" }],
+  ["maisie", { provider: "ElevenLabs", id: "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8" }],
+  // Other companies' voices, to hear whether any roughness comes from ElevenLabs.
+  ["aoede", { provider: "Google", id: "en-US-Chirp3-HD-Aoede" }],
+  ["joanna", { provider: "Amazon", id: "Joanna-Generative" }],
 ]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
@@ -62,13 +63,17 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
   };
 
   function sendCallInstructions(reply, selected) {
-    const voice = voices.has(selected) ? selected : DEFAULT_VOICE;
-    const judyVoice = voices.get(voice);
+    const voice = selected || DEFAULT_VOICE;
+    // Say so, because quietly using another voice would spoil a comparison.
+    if (!voices.has(voice)) {
+      return reply.type("text/xml").send("<Response><Say>Sorry, this server doesn't have that voice yet.</Say><Hangup/></Response>");
+    }
+    const { provider, id } = voices.get(voice);
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
       <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(welcomeGreeting(ai))}" />
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="${provider}" voice="${id}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(welcomeGreeting(ai))}" />
       </Connect>
     </Response>`
     );
