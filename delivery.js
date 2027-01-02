@@ -1,10 +1,11 @@
 // Turns the directions in Judy's replies, such as [excited], into ones that ElevenLabs v4 follows.
-// Its voices have no pitch or speed setting, so a direction starts every sentence. To make Judy
-// slower or lower all the time, change these words.
+// Its voices have no pitch or speed setting, so a direction starts every sentence. To change how
+// Judy sounds all the time, change these words. "softly" makes a voice slower as well as quieter.
 export const STYLES = {
   gentle: "softly, slightly higher-pitched",
   higher: "soft, bright, high-pitched voice",
-  natural: "softly", // for voices that are already high
+  lively: "warm, clear voice, briskly",
+  livelier: "warm, bright voice, fast",
 };
 const MOODS = {
   excited: "excited, high-pitched, squeaky",
