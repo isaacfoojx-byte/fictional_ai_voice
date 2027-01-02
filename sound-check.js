@@ -6,6 +6,7 @@ const TOP = [9000, 12000];  // missing when a voice was made or carried at 16 kH
 const QUIETEST_SPEECH_DB = -100;
 const SPEECH_FRAMES_NEEDED = 40;
 const WIDEST_GAP_DB = 45;
+const DETAILED_FRAMES_NEEDED = 10;
 
 function average(values) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -15,6 +16,12 @@ function average(values) {
 function reaches(gaps) {
   const sorted = [...gaps].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length * 0.1)] < WIDEST_GAP_DB;
+}
+
+// Soft speech has little fine detail, so count the moments that had some. Once there are
+// enough, the answer stays the same for the rest of the call.
+function hasDetail(gaps) {
+  return gaps.filter(gap => gap < WIDEST_GAP_DB).length >= DETAILED_FRAMES_NEEDED;
 }
 
 export class SoundCheck {
@@ -79,7 +86,7 @@ export class SoundCheck {
     const lines = [
       `Format: ${format ? { opus: "Opus (fuller)", pcmu: "PCMU (basic phone)" }[format] ?? format : "not known yet"}`,
       `Range: ${{ full: "full", phone: "phone quality only" }[range] ?? "not measured yet"}`,
-      `Finest detail: ${range === null ? "not measured yet" : reaches(this.topGaps) ? "present" : "missing"}`,
+      `Finest detail: ${range === null ? "not measured yet" : hasDetail(this.topGaps) ? "present" : "missing so far"}`,
       `Connection: ${mos === null ? "not measured yet" : `${poorConnection ? "poor" : "good"} (${mos.toFixed(1)} out of 4.5)`}`,
       `Your sound output: ${this.outputRate / 1000} kHz`,
     ];
