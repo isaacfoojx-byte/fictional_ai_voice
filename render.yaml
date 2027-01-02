@@ -28,6 +28,9 @@ services:
         sync: false
       - key: OLLAMA_MODEL
         value: gemma4:31b
+      # For testing the clearer sound on the call page. Needs a paid ElevenLabs plan.
+      - key: ELEVENLABS_API_KEY
+        sync: false
       # For the web call page at the server's address. See README.md.
       - key: CALL_PASSWORD
         sync: false

@@ -6,10 +6,11 @@ import twilio from "twilio";
 import { pathToFileURL } from "node:url";
 import { createAi } from "./ai.js";
 import { Call } from "./call.js";
+import { ClearVoice, createListeners } from "./clear-voice.js";
 import { BUSY_MESSAGE, TIME_UP_REPLY, welcomeGreeting } from "./character.js";
 import { direct } from "./delivery.js";
 import { createLimits } from "./limits.js";
-import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
+import { LOCAL_PAGE, SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 
 // Pick ElevenLabs voices from Twilio's own voice finder:
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
@@ -24,6 +25,9 @@ const voices = new Map([
 ]);
 // How each voice is asked to speak, from delivery.js. The others use the gentle style.
 const styles = new Map([["lauren-b", "higher"], ["callie-faster", "livelier"]]);
+// The same voice, played by the call page straight from ElevenLabs. See clear-voice.js.
+const CLEAR_VOICE = "callie-clear";
+const LISTENER_ID = /^[0-9a-f-]{36}$/;
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 function positive(env, name, fallback) {
@@ -42,13 +46,15 @@ export function readConfig(env = process.env) {
     host,
     authToken: env.TWILIO_AUTH_TOKEN,
     callPassword: env.CALL_PASSWORD,
+    elevenLabsKey: env.ELEVENLABS_API_KEY,
     maxCalls: positive(env, "MAX_CALLS", 3),
     maxCallMinutes: positive(env, "MAX_CALL_MINUTES", 10),
     dailyMinutes: positive(env, "DAILY_CALL_MINUTES", 60),
   };
 }
 
-export function buildServer({ config, ai, env = process.env, log = console, limits = createLimits(config) }) {
+export function buildServer({ config, ai, env = process.env, log = console, limits = createLimits(config), elevenLabsUrl }) {
+  const listeners = createListeners();
   const fastify = Fastify();
   fastify.register(fastifyWs);
   fastify.register(fastifyFormBody);
@@ -63,8 +69,10 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
     }
   };
 
-  function sendCallInstructions(reply, selected) {
-    const voice = selected || DEFAULT_VOICE;
+  function sendCallInstructions(reply, selected, listener) {
+    // If the page isn't ready to play her voice, Twilio plays it as usual.
+    const clear = selected === CLEAR_VOICE && LISTENER_ID.test(listener) && listeners.has(listener);
+    const voice = !selected || selected === CLEAR_VOICE ? DEFAULT_VOICE : selected;
     if (!voices.has(voice)) {
       return reply.type("text/xml").send("<Response><Say>Sorry, this server doesn't have that voice yet.</Say><Hangup/></Response>");
     }
@@ -73,9 +81,10 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
     return reply.type("text/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
-      <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" interruptSensitivity="medium" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai), style))}">
-          <Parameter name="style" value="${style}" />
+      <Connect${voice === DEFAULT_VOICE && !clear ? ' action="/voice-result" method="POST"' : ""}>
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" interruptSensitivity="medium" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" ${clear ? 'partialPrompts="true"' : `welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai), style))}"`}>
+          <Parameter name="style" value="${style}" />${clear ? `
+          <Parameter name="listener" value="${listener}" />` : ""}
         </ConversationRelay>
       </Connect>
     </Response>`
@@ -100,7 +109,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
       log.warn("Call turned away: limit reached");
       return reply.type("text/xml").send(`<Response><Say>${escapeXml(BUSY_MESSAGE)}</Say><Hangup/></Response>`);
     }
-    return sendCallInstructions(reply, request.body?.JudyVoice ?? request.query?.JudyVoice);
+    return sendCallInstructions(reply, request.body?.JudyVoice ?? request.query?.JudyVoice, request.body?.Listener ?? request.query?.Listener);
   });
 
   fastify.post("/voice-result", { preHandler: onlyTwilio("https") }, async (request, reply) => {
@@ -111,8 +120,30 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
   });
 
   fastify.register(async function (fastify) {
+    // The call page waits here for Judy's voice. Its id reaches us again through Twilio, which
+    // is how we know which call it belongs to.
+    const fromCallPage = async (request, reply) => {
+      if (![`https://${config.host}`, LOCAL_PAGE].includes(request.headers.origin)) return reply.code(403).send();
+    };
+    fastify.get("/listen", { websocket: true, preHandler: fromCallPage }, page => {
+      const noHello = setTimeout(() => page.close(), 10_000);
+      page.on("error", () => page.close());
+      page.once("message", data => {
+        clearTimeout(noHello);
+        let id;
+        try {
+          ({ id } = JSON.parse(data));
+        } catch {}
+        const reason = !config.elevenLabsKey ? "The clearer sound isn't switched on yet. Add ELEVENLABS_API_KEY on Render."
+          : !LISTENER_ID.test(id) || !listeners.add(id, page) ? "The clearer sound is busy. Please try again in a minute." : null;
+        page.send(JSON.stringify(reason ? { type: "unavailable", reason } : { type: "ready" }));
+        if (reason) page.close();
+      });
+    });
+
     fastify.get("/ws", { websocket: true, preHandler: onlyTwilio("wss") }, ws => {
       let call;
+      let clearVoice;
       let callSid;
       let timeUp;
       const sendJson = message => {
@@ -127,6 +158,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
           return;
         }
         call.stop();
+        clearVoice?.stop();
         call.ended = true;
         call.say(TIME_UP_REPLY);
         timeUp = setTimeout(() => sendJson({ type: "end" }), 12_000); // time to say goodbye
@@ -145,12 +177,26 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
             callSid = message.callSid;
             log.log("Setup for call:", callSid);
             limits.started(callSid);
-            call = new Call({ ai, log, style: message.customParameters?.style, send: (token, last) => sendJson({ type: "text", token, last }) });
+            {
+              const { style, listener } = message.customParameters ?? {};
+              const speakWithTwilio = (token, last, interruptible = true) =>
+                sendJson({ type: "text", token, last, ...(interruptible ? {} : { interruptible: false }) });
+              if (listener) {
+                clearVoice = new ClearVoice({
+                  page: listeners.take(listener), apiKey: config.elevenLabsKey, voiceId: voices.get(DEFAULT_VOICE).slice(0, 20),
+                  speakWithTwilio, onInterrupt: heard => call.interrupted(heard), log, url: elevenLabsUrl,
+                });
+              }
+              call = new Call({ ai, log, style, send: (text, last) => clearVoice ? clearVoice.say(text, last) : speakWithTwilio(text, last) });
+              clearVoice?.say(direct(welcomeGreeting(ai), style), true, false);
+            }
             timeUp = setTimeout(endWhenTimeIsUp, limits.maxCallMs);
             break;
           case "prompt":
-            if (!call || call.ended || message.last !== true) break;
+            if (!call || call.ended) break;
             if (typeof message.voicePrompt !== "string" || !message.voicePrompt.trim()) break;
+            if (clearVoice && !clearVoice.listen(message.voicePrompt, message.last === true, call.concerned || call.awaitingAnswer)) break;
+            if (message.last !== true) break;
             await call.hear(message.voicePrompt.trim()).catch(error => log.error("Turn failed:", error.message));
             break;
           case "interrupt":
@@ -167,6 +213,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
       ws.on("close", () => {
         clearTimeout(timeUp);
         call?.stop();
+        clearVoice?.close();
         limits.ended(callSid);
         log.log("Call ended:", callSid);
       });

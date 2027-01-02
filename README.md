@@ -16,6 +16,7 @@ Twilio Conversation Relay handles the call audio. A small Node server sends the 
 | `ai.js` | Picks Gemini when `GEMINI_API_KEY` is set, otherwise Ollama |
 | `gemini.js`, `ollama.js` | The connection to each AI service |
 | `web-call.js`, `browser-call.html` | The page for calling from a browser |
+| `clear-voice.js`, `clear-sound.js` | A test option that plays her voice straight from ElevenLabs |
 | `sound-check.js` | Shows on the page which audio format a call uses and how full the sound is |
 | `limits.js`, `server.js` | Call limits and the Twilio connection |
 
@@ -59,6 +60,8 @@ The server's own address, `https://<your-render-hostname>/`, shows a page for ca
 4. Run `node server.js`, and point the Twilio voice webhook to `https://<ngrok-hostname>/twiml`.
 
 For a browser call, also fill in the four Twilio settings at the end of `.env`, run `node browser-call.js`, and open http://127.0.0.1:8081. Twilio charges for these calls.
+
+**Clearer sound (test):** the page on your computer also offers "Callie, clearer sound". Twilio still listens and runs the conversation, but ElevenLabs sends Judy's voice straight to the page. It needs a paid ElevenLabs plan and `ELEVENLABS_API_KEY` on the server. If anything fails, Twilio speaks for the rest of the call.
 
 ## Test
 
