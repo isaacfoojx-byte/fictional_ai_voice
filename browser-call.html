@@ -33,7 +33,7 @@
   <p class="intro">She's shy, made up and voiced by AI, and she's a good listener.</p>
   <form id="form">
     <label id="password-row" {{PASSWORD_ATTRIBUTES}}>Password <input id="password" type="password" autocomplete="current-password"></label>
-    <label>Voice <select id="voice"><option value="callie-faster">Callie</option><option value="lauren-b">Lauren B</option></select></label>
+    <label>Voice <select id="voice"><option value="callie-faster">Callie</option><option value="lauren-b">Lauren B</option>{{TEST_VOICE}}</select></label>
     <button id="start">Call Judy</button>
     <button id="end" type="button" hidden>Hang up</button>
   </form>
@@ -51,6 +51,7 @@
 <script src="/sdk.js"></script>
 <script type="module">
   import { SoundCheck } from "/sound-check.js";
+  import { ClearSound } from "/clear-sound.js";
   const form = document.querySelector("#form");
   const passwordRow = document.querySelector("#password-row");
   const password = document.querySelector("#password");
@@ -60,8 +61,7 @@
   const status = document.querySelector("#status");
 
   const sound = document.querySelector("#sound");
-  function showSound(check) {
-    const { advice, lines } = check.report();
+  function showSound({ advice, lines }) {
     document.querySelector("#sound-advice").textContent = advice;
     document.querySelector("#sound-lines").replaceChildren(...lines.map(line => {
       const item = document.createElement("li");
@@ -85,12 +85,18 @@
     let device;
     let finished = false;
     let check;
+    let clear;
+    const showClear = () => showSound({ advice: "Twilio listens, and your browser plays Judy's voice.", lines: clear.lines() });
     function finish(message) {
       if (finished) return;
       finished = true;
       if (check) {
-        if (check.source) showSound(check);
+        if (check.source) showSound(check.report());
         check.stop();
+      }
+      if (clear) {
+        if (clear.connected) showClear();
+        clear.close();
       }
       device?.destroy();
       status.textContent = message;
@@ -101,10 +107,11 @@
     setBusy(true);
     status.textContent = "Connecting… Allow microphone access if your browser asks.";
     try {
+      if (voice.value === "callie-clear") clear = new ClearSound({ onChange: () => clear.connected && showClear() });
       const response = await fetch("/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: password.value }),
+        body: JSON.stringify({ password: password.value, clear: Boolean(clear) }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -112,9 +119,14 @@
         if (response.status === 401) password.select();
         return;
       }
+      if (clear) {
+        status.textContent = "Waking Judy up… This can take a minute.";
+        await clear.open(data.listenUrl);
+        clear.connected = true;
+      }
       // Opened before the call, because opening it during Judy's greeting could interrupt her sound.
       try {
-        check = new SoundCheck();
+        if (!clear) check = new SoundCheck();
       } catch (error) {
         console.warn("Sound check failed:", error);
       }
@@ -123,7 +135,7 @@
       device = new Twilio.Device(data.token, { codecPreferences: ["opus", "pcmu"], maxAverageBitrate: 64000 });
       device.on("error", error => finish(error.message));
       const call = await device.connect({
-        params: { JudyVoice: voice.value },
+        params: { JudyVoice: voice.value, ...(clear && { Listener: clear.id }) },
         rtcConstraints: { audio: { echoCancellation: true, noiseSuppression: true } }
       });
       if (finished) return;
@@ -137,7 +149,7 @@
           if (!check || !stream) return;
           check.listen(stream);
           check.addSample(sample);
-          showSound(check);
+          showSound(check.report());
         } catch (error) {
           console.warn("Sound check failed:", error);
         }

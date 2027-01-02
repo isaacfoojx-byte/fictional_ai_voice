@@ -7,6 +7,9 @@ import twilio from "twilio";
 const SETTINGS = ["TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_TWIML_APP_SID"];
 const WRONG_PASSWORD_DELAY_MS = 1000;
 export const SHORTEST_PASSWORD = 10;
+export const LOCAL_PAGE = "http://127.0.0.1:8081";
+// Offered only on this computer while it's being tested, so judges don't see it.
+const TEST_VOICE = '<option value="callie-clear">Callie, clearer sound (test)</option>';
 
 const digest = text => createHash("sha256").update(text).digest();
 const samePassword = (given, expected) => typeof given === "string" && timingSafeEqual(digest(given), digest(expected));
@@ -20,13 +23,15 @@ function privacyNotice(ai) {
   return `Twilio handles the audio and ${service} writes Judy's replies. This app keeps the conversation only until the call ends.${keeping}`;
 }
 
+// findServer: finds the address of Judy's server, for the clearer sound.
 // origin: the address people open the page at. hasRoom: whether Judy can take another call.
-export function addCallPage(app, { origin, password, ai, env = process.env, maxCallMinutes = 10, hasRoom = () => true, wrongPasswordDelayMs = WRONG_PASSWORD_DELAY_MS }) {
+export function addCallPage(app, { origin, password, ai, env = process.env, maxCallMinutes = 10, hasRoom = () => true, wrongPasswordDelayMs = WRONG_PASSWORD_DELAY_MS, findServer }) {
   const file = path => readFile(new URL(path, import.meta.url));
 
   app.get("/", async (_, reply) => {
     const page = (await file("./browser-call.html")).toString()
       .replace("{{PASSWORD_ATTRIBUTES}}", password ? "" : "hidden")
+      .replace("{{TEST_VOICE}}", findServer ? TEST_VOICE : "")
       .replace("{{PRIVACY_NOTICE}}", privacyNotice(ai));
     return reply.type("text/html; charset=utf-8")
       .headers({ "Cache-Control": "no-cache", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" })
@@ -37,6 +42,8 @@ export function addCallPage(app, { origin, password, ai, env = process.env, maxC
 
   app.get("/sound-check.js", async (_, reply) => reply.type("application/javascript").header("Cache-Control", "no-cache")
     .send(await file("./sound-check.js")));
+  app.get("/clear-sound.js", async (_, reply) => reply.type("application/javascript").header("Cache-Control", "no-cache")
+    .send(await file("./clear-sound.js")));
 
   app.post("/token", { bodyLimit: 2048 }, async (request, reply) => {
     reply.header("Cache-Control", "no-store");
@@ -55,6 +62,14 @@ export function addCallPage(app, { origin, password, ai, env = process.env, maxC
       ttl: Math.ceil((maxCallMinutes * 2 + 5) * 60), // outlasts the longest call, or the page would hang up
     });
     token.addGrant(new AccessToken.VoiceGrant({ outgoingApplicationSid: env.TWILIO_TWIML_APP_SID }));
-    return { token: token.toJwt() };
+    let listenUrl;
+    if (findServer && request.body?.clear) {
+      try {
+        listenUrl = `wss://${await findServer()}/listen`;
+      } catch (error) {
+        return reply.code(503).send({ error: `Couldn't find Judy's server: ${error.message}` });
+      }
+    }
+    return { token: token.toJwt(), listenUrl };
   });
 }
