@@ -33,7 +33,7 @@
   <p class="intro">She's shy, made up and voiced by AI, and she's a good listener.</p>
   <form id="form">
     <label id="password-row" {{PASSWORD_ATTRIBUTES}}>Password <input id="password" type="password" autocomplete="current-password"></label>
-    <label>Voice <select id="voice"><option value="lauren-b">Lauren B, higher</option><option value="callie">Callie</option><option value="callie-faster">Callie, faster</option></select></label>
+    <label>Voice <select id="voice"><option value="lauren-b">Lauren B, higher</option><option value="callie-faster">Callie, faster</option></select></label>
     <button id="start">Call Judy</button>
     <button id="end" type="button" hidden>Hang up</button>
   </form>
@@ -89,7 +89,7 @@
       if (finished) return;
       finished = true;
       if (check) {
-        showSound(check);
+        if (check.source) showSound(check);
         check.stop();
       }
       device?.destroy();
@@ -112,8 +112,15 @@
         if (response.status === 401) password.select();
         return;
       }
-      // Twilio prefers pcmu, which sounds like an old phone line. Opus carries much fuller sound.
-      device = new Twilio.Device(data.token, { codecPreferences: ["opus", "pcmu"] });
+      // Opened before the call, because opening it during Judy's greeting could interrupt her sound.
+      try {
+        check = new SoundCheck();
+      } catch (error) {
+        console.warn("Sound check failed:", error);
+      }
+      // Twilio prefers pcmu, which sounds like an old phone line. Opus carries much fuller sound,
+      // and the higher rate asks Twilio to squeeze it less.
+      device = new Twilio.Device(data.token, { codecPreferences: ["opus", "pcmu"], maxAverageBitrate: 64000 });
       device.on("error", error => finish(error.message));
       const call = await device.connect({
         params: { JudyVoice: voice.value },
@@ -127,8 +134,8 @@
         // The sound check is a bonus: if it can't run, the call carries on.
         try {
           const stream = call.getRemoteStream();
-          if (!check && stream) check = new SoundCheck(stream);
-          if (!check) return;
+          if (!check || !stream) return;
+          check.listen(stream);
           check.addSample(sample);
           showSound(check);
         } catch (error) {

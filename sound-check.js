@@ -25,23 +25,28 @@ function hasDetail(gaps) {
 }
 
 export class SoundCheck {
-  constructor(stream) {
+  // Create this before the call starts, then call listen() once there is sound.
+  constructor() {
     // The output's own rate drops when a Bluetooth headset switches to its call mode.
     const output = new AudioContext();
     this.outputRate = output.sampleRate;
     output.close();
-    this.context = new AudioContext({ sampleRate: 48000 });
+    this.context = new AudioContext({ sampleRate: 48000, sinkId: { type: "none" } });
     this.context.resume();
     this.analyser = this.context.createAnalyser();
     this.analyser.fftSize = 2048;
     this.analyser.smoothingTimeConstant = 0;
     this.analyser.minDecibels = -140;
-    this.source = this.context.createMediaStreamSource(stream);
-    this.source.connect(this.analyser);
     this.bins = new Float32Array(this.analyser.frequencyBinCount);
     this.gaps = [];
     this.topGaps = [];
     this.samples = [];
+  }
+
+  listen(stream) {
+    if (this.source) return;
+    this.source = this.context.createMediaStreamSource(stream);
+    this.source.connect(this.analyser);
     this.timer = setInterval(() => this.measure(), 50);
   }
 
@@ -59,8 +64,8 @@ export class SoundCheck {
   }
 
   // Twilio's own once-a-second report on the connection.
-  addSample({ codecName, mos, jitter, packetsLostFraction }) {
-    this.samples.push({ codecName, mos, jitter, lost: packetsLostFraction });
+  addSample({ codecName, mos, jitter, packetsLostFraction, bytesReceived }) {
+    this.samples.push({ codecName, mos, jitter, lost: packetsLostFraction, kbps: bytesReceived * 8 / 1000 });
   }
 
   // "full", "phone", or null until there has been enough speech. "s" and "sh" sounds
@@ -75,6 +80,9 @@ export class SoundCheck {
     const range = this.range();
     const scores = this.samples.map(sample => sample.mos).filter(Number.isFinite);
     const mos = scores.length ? average(scores) : null;
+    // Little is sent while Judy is silent, so look at the busiest seconds.
+    const rates = this.samples.map(sample => sample.kbps).filter(Number.isFinite).sort((a, b) => b - a);
+    const rate = rates.length ? rates[Math.floor(rates.length * 0.1)] : null;
     const poorConnection = mos !== null && mos < 3.5;
     const headset = this.outputRate <= 24000;
     let advice = "Let Judy talk for a few seconds to finish this check.";
@@ -87,6 +95,7 @@ export class SoundCheck {
       `Format: ${format ? { opus: "Opus (fuller)", pcmu: "PCMU (basic phone)" }[format] ?? format : "not known yet"}`,
       `Range: ${{ full: "full", phone: "phone quality only" }[range] ?? "not measured yet"}`,
       `Finest detail: ${range === null ? "not measured yet" : hasDetail(this.topGaps) ? "present" : "missing so far"}`,
+      `Data rate: ${rate === null ? "not measured yet" : `${Math.round(rate)} kbps`}`,
       `Connection: ${mos === null ? "not measured yet" : `${poorConnection ? "poor" : "good"} (${mos.toFixed(1)} out of 4.5)`}`,
       `Your sound output: ${this.outputRate / 1000} kHz`,
     ];
