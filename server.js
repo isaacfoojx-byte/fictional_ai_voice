@@ -18,14 +18,13 @@ const BACKUP_VOICE = "talia";
 // The ElevenLabs numbers are stability and similarity.
 const voices = new Map([
   ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
-  // The same voice at two speeds, being compared with Lauren B.
-  ["callie", "7YaUDeaStRuoYg3FKsmU-v4-0.35_0.8"],
+  // Being compared with Lauren B.
   ["callie-faster", "7YaUDeaStRuoYg3FKsmU-v4-0.35_0.8"],
   ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
   ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
 ]);
 // How each voice is asked to speak, from delivery.js. The others use the gentle style.
-const styles = new Map([["lauren-b", "higher"], ["callie", "lively"], ["callie-faster", "livelier"]]);
+const styles = new Map([["lauren-b", "higher"], ["callie-faster", "livelier"]]);
 const escapeXml = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 function positive(env, name, fallback) {
@@ -76,7 +75,7 @@ export function buildServer({ config, ai, env = process.env, log = console, limi
       `<?xml version="1.0" encoding="UTF-8"?>
     <Response>
       <Connect${voice === DEFAULT_VOICE ? ' action="/voice-result" method="POST"' : ""}>
-        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai), style))}">
+        <ConversationRelay url="wss://${config.host}/ws" ttsProvider="ElevenLabs" voice="${judyVoice}" ttsLanguage="en-US" welcomeGreetingInterruptible="none" interruptSensitivity="medium" reportInputDuringAgentSpeech="none" echoPromptFiltering="true" welcomeGreeting="${escapeXml(direct(welcomeGreeting(ai), style))}">
           <Parameter name="style" value="${style}" />
         </ConversationRelay>
       </Connect>
