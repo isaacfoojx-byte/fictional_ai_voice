@@ -13,12 +13,11 @@ import { SHORTEST_PASSWORD, addCallPage } from "./web-call.js";
 
 // Pick ElevenLabs voices from Twilio's own voice finder:
 // https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
-const DEFAULT_VOICE = "lauren-b";
-const BACKUP_VOICE = "talia";
+const DEFAULT_VOICE = "callie-faster";
+const BACKUP_VOICE = "lauren-b";
 // The ElevenLabs numbers are stability and similarity.
 const voices = new Map([
   ["lauren-b", "DODLEQrClDo8wCz460ld-v4-0.35_0.8"],
-  // Being compared with Lauren B.
   ["callie-faster", "7YaUDeaStRuoYg3FKsmU-v4-0.35_0.8"],
   ["talia", "OZ0L6eISlOejga3XjDFt-v4-0.35_0.8"],
   ["maisie", "QtY3JBOUKEB5xzrRfOKc-v4-0.35_0.8"],
