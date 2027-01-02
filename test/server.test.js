@@ -210,19 +210,19 @@ test("Ollama Cloud gets the key, and a public server must have an auth token", a
   assert.equal(readConfig({ PUBLIC_HOST: "https://x.example/" }).host, "x.example");
 });
 
-test("Judy speaks as Lauren B, and a rejected voice is retried once with Talia", async t => {
+test("Judy speaks as Callie, and a rejected voice is retried once with Lauren B", async t => {
   const config = { host: "judy.example", maxCalls: 3, maxCallMinutes: 10, dailyMinutes: 60 };
   const app = buildServer({ config, ai: {}, log: quiet });
   t.after(() => app.close());
   const post = async (url, payload) => (await app.inject({ method: "POST", url, payload,
     headers: { "content-type": "application/x-www-form-urlencoded" } })).body;
-  for (const payload of ["", "JudyVoice=lauren-b"]) {
+  for (const payload of ["", "JudyVoice=callie-faster"]) {
     const twiml = await post("/twiml", payload);
-    assert.match(twiml, /voice="DODLEQrClDo8wCz460ld-v4-0\.35_0\.8"/);
+    assert.match(twiml, /voice="7YaUDeaStRuoYg3FKsmU-v4-0\.35_0\.8"/);
     assert.match(twiml, /action="\/voice-result"/);
   }
   const retry = await post("/voice-result", "SessionStatus=failed&ErrorCode=64101");
-  assert.match(retry, /voice="OZ0L6eISlOejga3XjDFt-v4-0\.35_0\.8"/);
+  assert.match(retry, /voice="DODLEQrClDo8wCz460ld-v4-0\.35_0\.8"/);
   assert.doesNotMatch(retry, /action=/);
   assert.match(await post("/voice-result", "SessionStatus=completed"), /<Hangup\/>/);
 });
